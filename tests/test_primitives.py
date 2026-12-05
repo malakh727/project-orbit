@@ -36,3 +36,10 @@ def test_certificate_sizes_are_reported_per_signature_algorithm(pki_root):
     assert sizes[("ML-DSA-65", "device certificate")] > 1952 + 3309
     assert sizes[("ECDSA P-256", "device certificate")] < 1000
     assert ("ML-DSA-65", "certificate chain sent") in sizes
+
+
+def test_record_protection_is_timed_for_encryption_and_decryption_at_each_size():
+    rows = primitives.measure_record_protection(reps=3, sizes=(256, 4096))
+    assert {(r["operation"], r["payload_bytes"]) for r in rows} == {
+        ("encrypt", 256), ("decrypt", 256), ("encrypt", 4096), ("decrypt", 4096)}
+    assert len(rows) == 4 * 3 and all(r["algorithm"] == "AES-256-GCM" and r["ms"] > 0 for r in rows)

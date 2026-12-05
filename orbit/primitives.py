@@ -11,6 +11,7 @@ from time import perf_counter_ns
 
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, mldsa, mlkem, x25519
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from orbit.pki import identity
@@ -54,6 +55,33 @@ def measure_primitives(reps: int = 300) -> list[dict]:
             operation()
             rows.append({"algorithm": algorithm, "operation": name, "rep": rep,
                          "ms": (perf_counter_ns() - start) / 1e6})
+    return rows
+
+
+def measure_record_protection(reps: int = 300, sizes: tuple[int, ...] = (256, 4096, 65536)) -> list[dict]:
+    """AES-256-GCM on its own: time to encrypt and to decrypt one measurement of each size.
+
+    This is the data protection of all three configurations, so the result is the same for all of them.
+    (TLS splits a measurement larger than 16 kB into several records; here it is one call.)
+    """
+    aead = AESGCM(AESGCM.generate_key(256))
+    header = bytes(5)                       # stands in for the TLS record header, authenticated but not encrypted
+    payloads = {size: bytes(size) for size in sizes}
+    counter = 0                             # a nonce is never used twice with the same key
+    rows = []
+    for rep in range(-1, reps):             # rep -1 is the warm-up, not recorded
+        for size, payload in payloads.items():
+            counter += 1
+            nonce = counter.to_bytes(12, "big")
+            start = perf_counter_ns()
+            sealed = aead.encrypt(nonce, payload, header)
+            middle = perf_counter_ns()
+            aead.decrypt(nonce, sealed, header)
+            end = perf_counter_ns()
+            if rep >= 0:
+                base = {"algorithm": "AES-256-GCM", "payload_bytes": size, "rep": rep}
+                rows.append(base | {"operation": "encrypt", "ms": (middle - start) / 1e6})
+                rows.append(base | {"operation": "decrypt", "ms": (end - middle) / 1e6})
     return rows
 
 

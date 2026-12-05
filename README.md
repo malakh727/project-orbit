@@ -52,6 +52,7 @@ Requires Docker. Everything runs inside one container.
 | `docs/literature-verified.md` | Reference check against primary sources |
 | `results/raw/` | One CSV row per observation, plus `environment.json` |
 | `results/figures/`, `results/processed/summary.md` | Generated from `results/raw/` |
+| `paper/` | The research paper, its diagrams and the script that builds the first draft |
 
 ## Reproducing the results
 

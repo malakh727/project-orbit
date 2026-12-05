@@ -35,7 +35,8 @@ Figure: `results/figures/fig1_handshake_cost.png`.
 Almost all of the post-quantum growth is authentication. With mutual authentication each side sends two
 ML-DSA-65 certificates (11,105 B) and one handshake signature (3,309 B): 14.4 kB of the roughly 15.8 kB
 in each direction. The matching ECDSA P-256 chain is 856 B. Key establishment adds little: an ML-KEM-768
-key is 1,184 B and a ciphertext 1,088 B, which is exactly the growth of the hybrid handshake.
+key is 1,184 B and a ciphertext 1,088 B, which accounts for the growth of the hybrid handshake (1,176 B and
+1,088 B).
 
 ### Compute
 
@@ -81,7 +82,8 @@ Classical and hybrid need three round trips. Post-quantum needs five. The packet
 
 Both directions overflow because authentication is mutual. With the initial window raised to 30 packets
 on both ends, each reply leaves in one burst and the session is ready after 160.9 ms. The remaining
-3.7 ms over classical is compute and transmission time.
+3.7 ms over classical is compute and transmission time. `results/figures/fig5_handshake_timeline.png`
+draws the four captured set-ups side by side.
 
 ## 2. Data transfer inside a session (RQ2)
 
@@ -103,7 +105,9 @@ n = 600 per cell on the local link, 300 on the others. Figure: `results/figures/
 
 The differences between configurations are far smaller than the spread within each one. This is the
 expected result: once the session exists, every configuration protects data with the same AES-256-GCM
-keys of the same length. On the lossy link a 64 kB measurement takes two round trips instead of one in
+keys of the same length. Measured on its own, AES-256-GCM encrypts a 4 kB measurement in 6.8 µs and
+decrypts it in 6.7 µs (3.9 and 3.6 µs for 256 B; 48.7 and 49.0 µs for 64 kB; n = 300), so the cipher is a
+small part of the 0.16 ms a 4 kB measurement takes on the local link. On the lossy link a 64 kB measurement takes two round trips instead of one in
 all three configurations, which is a property of the link, not of the cryptography.
 
 ### Bulk throughput
@@ -151,8 +155,24 @@ handshake suffers more from loss. Higher loss rates were not tested.
 **Memory.** Keeping a session open costs 70 kB classical, 200 kB post-quantum and 89 kB hybrid, both ends
 together, in this Python and OpenSSL stack (500 open sessions, n = 5 processes).
 
-**Not tested:** the sending rate was not varied on its own, and there was no test with many devices at
-once.
+**Many devices at once.** N devices start a new session at the same moment, as after a power cut. Time
+until every one of them has a ready session (`results/figures/fig6_concurrent_setup.png`; n = 10 storms
+per point on the local link, 5 on the 50 ms link; no connection failed):
+
+| Devices | Local: classical | Local: post-quantum | Local: hybrid | 50 ms: classical | 50 ms: post-quantum | 50 ms: hybrid |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2.3 ms | 4.6 ms | 2.7 ms | 157.1 ms | 257.2 ms | 157.7 ms |
+| 10 | 6.1 ms | 12.9 ms | 5.6 ms | 162.9 ms | 263.0 ms | 164.1 ms |
+| 25 | 15.6 ms | 41.7 ms | 16.0 ms | 172.4 ms | 275.4 ms | 172.0 ms |
+| 50 | 40.8 ms | 69.1 ms | 37.5 ms | 191.9 ms | 299.5 ms | 192.6 ms |
+| 100 | 69.2 ms | 116.6 ms | 70.8 ms | 205.1 ms | 321.7 ms | 206.9 ms |
+
+Post-quantum takes about 1.7 times as long as classical for 100 devices on the local link, where compute
+decides. On the 50 ms link the gap stays near the two extra round trips (about 100 to 117 ms) at every
+size. Hybrid follows classical throughout. Both ends run on one laptop and all simulated devices share one
+test certificate, so these are relative figures, not the capacity of a real server.
+
+**Not tested:** the sending rate was not varied on its own, and no more than 100 devices were tried.
 
 ## 4. Security properties (RQ4)
 
@@ -221,6 +241,6 @@ with a control, all for instrument-to-server traffic.
 - **Behaviour on a real network.** Delay and loss were emulated on one machine.
 - **Whether the configurations are equally strong.** ML-KEM-768 and ML-DSA-65 are NIST category 3; X25519
   and P-256 are about 128-bit classical. This compares what is deployed, not equal strengths.
-- **Many devices at once**, energy use, and loss rates above 1%.
+- **More than 100 devices at once**, energy use, and loss rates above 1%.
 
 The full list of limitations is in `docs/methodology.md`, section 7.

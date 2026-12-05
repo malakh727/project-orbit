@@ -41,6 +41,26 @@ def test_amortisation_shows_setup_overhead_shrinking_with_session_length():
     assert row["100"] == pytest.approx(100 * (250 + 5000) / (150 + 5000) - 100)  # under 2 % for 100 messages
 
 
+# One session set-up as captured on the wire: (time in ms, direction, TCP payload bytes, flags).
+PACKETS = [(0.0, "device->server", 0, "SYN"), (25.0, "server->device", 0, "SYN"), (50.0, "device->server", 0, ""),
+           (50.4, "device->server", 1400, ""),
+           *[(76.0 + i / 10, "server->device", 1400, "") for i in range(10)],
+           (102.0, "device->server", 0, ""),
+           (128.0, "server->device", 1400, ""), (128.2, "server->device", 500, ""),
+           (154.0, "device->server", 900, "")]
+
+
+def test_packets_sent_together_by_one_side_form_one_burst():
+    packets = pd.DataFrame([{"config": "pqc", "profile": "wan", "t_ms": t, "direction": d, "payload_bytes": size}
+                            for t, d, size, _ in PACKETS])
+    bursts = analysis.bursts(packets)
+    # Bare acknowledgements carry no data and are left out; the ten-packet flight is one burst, its tail another.
+    assert [(b["direction"], b["packets"], b["bytes"]) for b in bursts] == [
+        ("device->server", 1, 1400), ("server->device", 10, 14000), ("server->device", 2, 1900),
+        ("device->server", 1, 900)]
+    assert [b["t_ms"] for b in bursts] == [50.4, 76.0, 128.0, 154.0]
+
+
 @pytest.fixture
 def raw_dir(tmp_path):
     """A tiny but complete set of raw result files with the real column names."""
@@ -70,6 +90,17 @@ def raw_dir(tmp_path):
         "attacks": [{"attack": "tamper_in_transit", "config": c, "title": "Measurement modified in transit",
                      "defence": "AES-256-GCM", "expected_defended": True, "defended": True, "evidence": "e"}
                     for c in configs],
+        "concurrent_setup": [{"config": c, "profile": p, "devices": n, "rep": r, "all_ready_ms": 5.0 * n + i + r,
+                              "median_ready_ms": 3.0 * n, "failed": 0}
+                             for i, c in enumerate(configs) for p in ("lan", "wan") for n in (1, 10, 100)
+                             for r in range(3)],
+        "record_protection": [{"algorithm": "AES-256-GCM", "operation": o, "payload_bytes": size, "rep": r,
+                               "ms": 0.001 * (1 + r)}
+                              for o in ("encrypt", "decrypt") for size in (256, 4096, 65536) for r in range(4)],
+        "handshake_packets": [{"config": c, "profile": p, "session_ready_ms": 150.0 + 100 * (c == "pqc"),
+                               "t_ms": t, "direction": d, "payload_bytes": size, "flags": flags}
+                              for c in configs for p in ("wan", "wan-iw30")
+                              for t, d, size, flags in PACKETS],
     }
     for name, rows in frames.items():
         pd.DataFrame(rows).to_csv(tmp_path / f"{name}.csv", index=False)
@@ -80,10 +111,12 @@ def test_report_writes_every_figure_and_a_summary_from_raw_results(raw_dir, tmp_
     out = tmp_path / "report"
     analysis.build_report(raw_dir, figures_dir=out / "figures", summary_path=out / "summary.md")
     figures = sorted(p.name for p in (out / "figures").glob("*.png"))
-    assert figures == ["fig1_handshake_cost.png", "fig2_session_setup.png", "fig3_latency.png", "fig4_throughput.png"]
+    assert figures == ["fig1_handshake_cost.png", "fig2_session_setup.png", "fig3_latency.png", "fig4_throughput.png",
+                       "fig5_handshake_timeline.png", "fig6_concurrent_setup.png"]
     assert all((out / "figures" / name).stat().st_size > 10_000 for name in figures)
     summary = (out / "summary.md").read_text()
-    for expected in ("Post-quantum", "Hybrid", "Classical", "n =", "median", "Measurement modified in transit"):
+    for expected in ("Post-quantum", "Hybrid", "Classical", "n =", "median", "Measurement modified in transit",
+                     "Many devices connecting at once", "AES-256-GCM"):
         assert expected in summary
 
 
@@ -97,7 +130,8 @@ def _panel_titles(fig):
 def test_no_panel_title_is_wider_than_its_panel(raw_dir):
     data = {p.stem: pd.read_csv(p) for p in raw_dir.glob("*.csv")}
     figures = analysis.draw_figures(data)
-    assert sorted(figures) == ["fig1_handshake_cost", "fig2_session_setup", "fig3_latency", "fig4_throughput"]
+    assert sorted(figures) == ["fig1_handshake_cost", "fig2_session_setup", "fig3_latency", "fig4_throughput",
+                               "fig5_handshake_timeline", "fig6_concurrent_setup"]
     for name, fig in figures.items():
         fig.canvas.draw()
         for ax, title in _panel_titles(fig):
@@ -141,3 +175,12 @@ def test_summary_lists_configurations_in_one_fixed_order_whatever_the_measuremen
     assert len(columns) >= 6
     for column in columns:
         assert column == ["Classical", "Post-quantum", "Hybrid"] * (len(column) // 3)
+
+
+def test_timeline_figure_has_one_lane_per_captured_session_with_the_ready_time_marked(raw_dir):
+    packets = pd.read_csv(raw_dir / "handshake_packets.csv")
+    fig = analysis.fig_handshake_timeline(packets)
+    titles = [ax.get_title(loc="left") for ax in fig.axes]
+    # classical, post-quantum and hybrid on the plain link, then the post-quantum session on the tuned link
+    assert len(titles) == 4 and titles[0].startswith("Classical") and "initial window 30" in titles[-1]
+    assert sum("250" in t.get_text() for t in fig.axes[1].texts) == 1      # "ready at 250 ms" on the post-quantum lane

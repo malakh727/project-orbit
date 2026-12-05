@@ -80,6 +80,23 @@ def amortisation(setup_ms: dict[str, float], message_ms: float, messages: tuple[
     return pd.DataFrame(rows)
 
 
+def bursts(packets: pd.DataFrame, gap_ms: float = 5.0) -> list[dict]:
+    """Group captured data packets into bursts: packets one side sends within `gap_ms` of each other.
+    Packets without data (bare acknowledgements, connection set-up) are left out."""
+    out: list[dict] = []
+    data = packets[packets["payload_bytes"] > 0].sort_values("t_ms", kind="stable")
+    session = [c for c in ("config", "profile") if c in data]
+    for row in data.to_dict("records"):
+        key = {c: row[c] for c in session} | {"direction": row["direction"]}
+        last = out[-1] if out else None
+        if last and all(last[k] == v for k, v in key.items()) and row["t_ms"] - last["t_ms"] < gap_ms:
+            last["packets"] += 1
+            last["bytes"] += int(row["payload_bytes"])
+        else:
+            out.append(key | {"t_ms": row["t_ms"], "packets": 1, "bytes": int(row["payload_bytes"])})
+    return out
+
+
 # ---- figures -------------------------------------------------------------
 def _style(ax, title: str, ylabel: str = "") -> None:
     ax.set_title(title, loc="left", fontsize=8.5, color=INK, fontweight="bold", pad=8, linespacing=1.15)
@@ -175,6 +192,65 @@ def fig_by_payload(df: pd.DataFrame, value: str, ylabel: str):
     return _finish(fig)
 
 
+def fig_handshake_timeline(packets: pd.DataFrame):
+    """Ladder diagram of one captured session set-up per lane: what each side sent, and when."""
+    wanted = [("classical", "wan"), ("pqc", "wan"), ("hybrid", "wan"), ("pqc", "wan-iw30")]
+    seen = set(zip(packets["config"], packets["profile"]))
+    lanes = [lane for lane in wanted if lane in seen]
+    fig, axes = plt.subplots(len(lanes), 1, figsize=(7.2, 1.45 * len(lanes) + 0.5), sharex=True, squeeze=False)
+    end = packets["session_ready_ms"].max() * 1.08
+    for ax, (config, profile) in zip(axes[:, 0], lanes):
+        rows = packets[(packets["config"] == config) & (packets["profile"] == profile)]
+        one_way = float(rows[rows["direction"] == "server->device"]["t_ms"].min())   # the reply to the first packet
+        ready = float(rows["session_ready_ms"].iloc[0])
+        y = {"device->server": (1, 0), "server->device": (0, 1)}
+        for row in rows[rows["flags"].fillna("").str.contains("SYN")].to_dict("records"):
+            a, b = y[row["direction"]]
+            ax.annotate("", (row["t_ms"] + one_way, b), (row["t_ms"], a),
+                        arrowprops={"arrowstyle": "->", "color": AXIS, "linewidth": 1})
+        for burst in bursts(rows):
+            a, b = y[burst["direction"]]
+            ax.annotate("", (burst["t_ms"] + one_way, b), (burst["t_ms"], a),
+                        arrowprops={"arrowstyle": "->", "color": COLOR[config],
+                                    "linewidth": 1.2 if burst["packets"] == 1 else 2.6})
+            label = f"{burst['packets']} pkt\n{burst['bytes'] / 1000:.1f} kB"
+            ax.text(burst["t_ms"] + 2, a + (0.16 if a else -0.16), label, fontsize=6.5, color=INK,
+                    va="bottom" if a else "top", ha="left", linespacing=1.05)
+        ax.axvline(ready, color=INK, linewidth=0.9, linestyle=(0, (3, 2)))
+        ax.text(ready + 2, 0.5, f"ready at\n{ready:.0f} ms", fontsize=7.5, color=INK, va="center", ha="left")
+        ax.hlines([0, 1], 0, end, color=AXIS, linewidth=0.8)
+        ax.set_yticks([0, 1], ["server", "device"])
+        ax.set_ylim(-0.85, 1.85)
+        ax.set_xlim(-4, end + 12)
+        ax.set_title(f"{LABEL[config]}, {PANEL_TITLE[profile]}".replace(",\n", ", "), loc="left", fontsize=8.5,
+                     color=INK, fontweight="bold", pad=3)
+        for side in ("top", "right", "left", "bottom"):
+            ax.spines[side].set_visible(False)
+        ax.tick_params(colors=MUTED, labelsize=8, length=0)
+    axes[-1, 0].set_xlabel("milliseconds since the first packet (grey: TCP connection set-up; "
+                           "thick arrow: more than one packet)", fontsize=8, color=MUTED)
+    fig.tight_layout()
+    return fig
+
+
+def fig_concurrent_setup(storms: pd.DataFrame):
+    """Time until every one of N simultaneously connecting devices has a ready session."""
+    summary = summarise(storms, ["profile", "devices", "config"], "all_ready_ms")
+    profiles = [p for p in PROFILE_LABEL if p in set(summary["profile"])]
+    fig, axes = plt.subplots(1, len(profiles), figsize=(7.2, 3.1), squeeze=False)
+    for ax, profile in zip(axes[0], profiles):
+        for config in COLOR:
+            rows = summary[(summary["profile"] == profile) & (summary["config"] == config)].sort_values("devices")
+            ax.errorbar(rows["devices"], rows["median"], yerr=[rows["median"] - rows["p25"], rows["p75"] - rows["median"]],
+                        color=COLOR[config], linewidth=2, marker="o", markersize=5.5, markeredgecolor="white",
+                        markeredgewidth=1.2, capsize=2, elinewidth=0.9, label=LABEL[config])
+        _style(ax, PANEL_TITLE.get(profile, profile), "ms until all devices are ready" if ax is axes[0][0] else "")
+        ax.set_xlabel("devices connecting at the same moment", fontsize=8, color=MUTED)
+        ax.set_xticks(sorted(summary["devices"].unique()))
+    _legend(fig)
+    return _finish(fig)
+
+
 def draw_figures(data: dict[str, pd.DataFrame]) -> dict:
     """Every figure of the report, by file name without extension."""
     plt.rcParams.update({"font.family": "sans-serif", "text.color": INK})
@@ -183,6 +259,8 @@ def draw_figures(data: dict[str, pd.DataFrame]) -> dict:
         "fig2_session_setup": fig_session_setup(data["handshake_network"]),
         "fig3_latency": fig_by_payload(data["latency"], "latency_ms", "ms per acknowledged measurement"),
         "fig4_throughput": fig_by_payload(data["throughput"], "mbit_per_s", "Mbit/s of measurements"),
+        "fig5_handshake_timeline": fig_handshake_timeline(data["handshake_packets"]),
+        "fig6_concurrent_setup": fig_concurrent_setup(data["concurrent_setup"]),
     }
 
 
@@ -204,7 +282,7 @@ def _md(df: pd.DataFrame, formats: dict[str, str] | None = None) -> str:
 def _pretty(df: pd.DataFrame) -> pd.DataFrame:
     """Readable names, and rows in one fixed order (the raw files are in shuffled measurement order)."""
     rank = {"profile": {p: i for i, p in enumerate(PROFILE_LABEL)}, "config": {c: i for i, c in enumerate(COLOR)}}
-    keys = [c for c in ("profile", "payload_bytes", "config") if c in df]
+    keys = [c for c in ("profile", "payload_bytes", "devices", "config") if c in df]
     out = df.sort_values(keys, key=lambda s: s.map(rank[s.name]) if s.name in rank else s, kind="stable") if keys else df.copy()
     if "config" in out:
         out["config"] = out["config"].map(LABEL).fillna(out["config"])
@@ -276,6 +354,13 @@ def write_summary(data: dict[str, pd.DataFrame], environment: dict, path: Path) 
     parts += ["## 6. Individual algorithms", f"Time per operation in milliseconds (n = {int(primitive['n'].iloc[0])} each).",
               _md(primitive[["algorithm", "operation", "median", "p25", "p75"]], {"median": ".4f", "p25": ".4f", "p75": ".4f"}),
               "Object sizes in bytes:", _md(data["sizes"])]
+    record = summarise(data["record_protection"], ["operation", "payload_bytes"], "ms")
+    record = record.assign(**{c: record[c] * 1000 for c in ("median", "p25", "p75")}).sort_values(
+        ["payload_bytes", "operation"], ascending=[True, False])
+    parts += ["AES-256-GCM, the data protection of all three configurations: time to encrypt or decrypt one "
+              f"measurement, in microseconds (n = {int(record['n'].iloc[0])} each).",
+              _md(_pretty(record[["payload_bytes", "operation", "median", "p25", "p75"]]),
+                  {"median": ".1f", "p25": ".1f", "p75": ".1f"})]
 
     resources = data["resources"]
     per_config = resources.groupby("config")
@@ -296,6 +381,14 @@ def write_summary(data: dict[str, pd.DataFrame], environment: dict, path: Path) 
     order = {t: i for i, t in enumerate(attacks["title"].drop_duplicates())}
     grid = grid.sort_values("attack", key=lambda s: s.map(order))
     parts += ["## 8. Attack scenarios", "Each attack was executed against a live server, once per configuration.", _md(grid)]
+    storms = data["concurrent_setup"]
+    storm = summarise(storms, ["profile", "devices", "config"], "all_ready_ms")
+    parts += ["## 9. Many devices connecting at once",
+              "N devices start a new session at the same moment. Time until every one of them has a ready "
+              "session (ms). All simulated devices use the same test certificate. Device connections that "
+              f"failed, over the whole experiment: {int(storms['failed'].sum())}.",
+              _md(_pretty(storm[["profile", "devices", "config", "n", "median", "p25", "p75"]]),
+                  {"median": ".1f", "p25": ".1f", "p75": ".1f"})]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n\n".join(parts) + "\n")
 

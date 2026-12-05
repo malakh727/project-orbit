@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-05T13:11:54+00:00",
+  "timestamp_utc": "2026-12-05T13:31:26+00:00",
   "python": "3.15.2",
   "openssl": "OpenSSL 3.5.9 29 Sep 2026",
   "kernel": "5.15.49-linuxkit-pr",
@@ -88,7 +88,18 @@
       "lossy": 524288
     },
     "resource_sessions": 500,
-    "resource_reps": 5
+    "resource_reps": 5,
+    "concurrent_devices": [
+      1,
+      10,
+      25,
+      50,
+      100
+    ],
+    "concurrent_reps": {
+      "lan": 10,
+      "wan": 5
+    }
   },
   "quick": false,
   "profiles_run": [

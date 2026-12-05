@@ -21,8 +21,10 @@ import platform
 import random
 import resource
 import ssl
+import statistics
 import subprocess
 import sys
+import threading
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -184,6 +186,46 @@ def measure_throughput(configs: dict[str, CryptoConfig], pki_root: Path, profile
     return rows
 
 
+def measure_concurrent_setup(configs: dict[str, CryptoConfig], pki_root: Path, profile: NetworkProfile,
+                             device_counts: tuple[int, ...], reps: int, seed: int = 0) -> list[dict]:
+    """Many devices connect at the same moment, as after a power cut or a server restart.
+    One row per storm: the time until every device has a ready session, and the median per device.
+    All simulated devices use the same test certificate."""
+    rows = []
+    with netem.network(profile), _servers(configs, pki_root) as ports:
+        _warm_up(configs, pki_root, ports)
+        for rep in range(reps):
+            for name in _order(configs, rep, seed):
+                for devices in device_counts:
+                    gateways = [Gateway(configs[name], pki_root, HOST, ports[name]) for _ in range(devices)]
+                    ready_at: list[float | None] = [None] * devices
+                    start_line = threading.Barrier(devices + 1)
+
+                    def connect(index: int) -> None:
+                        start_line.wait()
+                        try:
+                            gateways[index].connect()
+                            ready_at[index] = perf_counter()
+                        except ConnectionRejected:
+                            pass
+
+                    threads = [threading.Thread(target=connect, args=(i,)) for i in range(devices)]
+                    for thread in threads:
+                        thread.start()
+                    start_line.wait()                     # every device is waiting: release them together
+                    start = perf_counter()
+                    for thread in threads:
+                        thread.join()
+                    for gateway in gateways:
+                        gateway.close()
+                    times = [(t - start) * 1e3 for t in ready_at if t is not None]
+                    failed = devices - len(times)
+                    rows.append({"config": name, "profile": profile.name, "devices": devices, "rep": rep,
+                                 "all_ready_ms": max(times) if not failed else "",
+                                 "median_ready_ms": statistics.median(times) if times else "", "failed": failed})
+    return rows
+
+
 def measure_resources(configs: dict[str, CryptoConfig], pki_root: Path, sessions: int, reps: int) -> list[dict]:
     """Memory held by open sessions. A fresh process opens `sessions` in-memory sessions (device and
     server end each) and keeps them all alive; the growth in resident memory divided by the number of
@@ -255,15 +297,18 @@ class Plan:
     throughput_bytes: dict = field(default_factory=lambda: {"lan": 4 << 20, "wan": 2 << 20, "lossy": 1 << 19})
     resource_sessions: int = 500
     resource_reps: int = 5
+    concurrent_devices: tuple = (1, 10, 25, 50, 100)
+    concurrent_reps: dict = field(default_factory=lambda: {"lan": 10, "wan": 5})
 
 
 QUICK = Plan(compute_reps=5, primitive_reps=5, handshake_reps={"lan": 3, "wan": 2, "lossy": 2, "wan-iw30": 2},
              latency_sessions={"lan": 2, "wan": 1, "lossy": 1}, latency_messages=3,
              throughput_reps={"lan": 1, "wan": 1, "lossy": 1},
              throughput_bytes={"lan": 1 << 18, "wan": 1 << 17, "lossy": 1 << 17},
-             resource_sessions=20, resource_reps=1)
+             resource_sessions=20, resource_reps=1, concurrent_devices=(1, 5), concurrent_reps={"lan": 1})
 
-EXPERIMENTS = ("handshake_compute", "primitives", "resources", "attacks", "handshake_network", "latency", "throughput")
+EXPERIMENTS = ("handshake_compute", "primitives", "record_protection", "resources", "attacks",
+               "handshake_network", "latency", "throughput", "concurrent_setup")
 
 
 def main() -> int:
@@ -298,6 +343,7 @@ def main() -> int:
     run("primitives", lambda: primitives.measure_primitives(plan.primitive_reps))
     if "primitives" in args.only:
         write_csv(args.out / "sizes.csv", primitives.object_sizes() + primitives.certificate_sizes(args.pki))
+    run("record_protection", lambda: primitives.measure_record_protection(plan.primitive_reps, PAYLOAD_SIZES))
     run("resources", lambda: measure_resources(CONFIGS, args.pki, plan.resource_sessions, plan.resource_reps))
     run("attacks", lambda: [asdict(r) for r in attacks.run_all(args.pki)])
     # A profile takes part in an experiment only if the plan gives it a repetition count there.
@@ -311,6 +357,9 @@ def main() -> int:
                                for row in measure_throughput(CONFIGS, args.pki, p, PAYLOAD_SIZES,
                                                              plan.throughput_reps[p.name],
                                                              plan.throughput_bytes[p.name])])
+    run("concurrent_setup", lambda: [row for p in profiles if p.name in plan.concurrent_reps
+                                     for row in measure_concurrent_setup(CONFIGS, args.pki, p, plan.concurrent_devices,
+                                                                         plan.concurrent_reps[p.name])])
     print(f"done in {perf_counter() - started:.1f}s, results in {args.out}/")
     return 0
 

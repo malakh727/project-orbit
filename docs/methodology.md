@@ -73,9 +73,12 @@ Both ends run in one container and talk over loopback, shaped by `netem.py`:
 | `latency` | One measurement sent and acknowledged in an open session | 20 messages × 30 / 15 / 15 sessions (`lan` / `wan` / `lossy`), per configuration and size |
 | `throughput` | One bulk transfer in an open session | 20 × 4 MiB (`lan`), 10 × 2 MiB (`wan`), 10 × 512 KiB (`lossy`), per configuration and size |
 | `primitives`, `sizes` | One keygen / encapsulate / sign / verify call; object sizes | 300 per operation |
-| `resources` | A fresh process doing 0 or 200 in-memory handshakes: peak memory, CPU time | 5 processes each |
+| `record_protection` | One AES-256-GCM encryption or decryption of a measurement, outside TLS | 300 per size and operation |
+| `resources` | A fresh process that keeps 500 in-memory sessions open: growth in resident memory per session | 5 processes per configuration |
+| `concurrent_setup` | One storm: N devices (1, 10, 25, 50, 100) start a session at the same moment | 10 (`lan`), 5 (`wan`) per configuration and N |
 | `attacks` | One attack executed against a live server | 7 scenarios × 3 configurations |
 | `handshake_packets` | One captured TCP packet of a session set-up | 1 session per configuration, `wan` and `wan-iw30` |
+| `cwnd_after_setup` | TCP congestion window of the device's connection when the session is ready | 10 per configuration, `wan` and `wan-iw30` |
 
 Rules applied in every timing experiment (`bench.py`):
 
@@ -115,7 +118,8 @@ The on-path attacker (`proxy.py`) is a TCP relay that parses TLS record boundari
   on a microcontroller; no energy measurement.
 - **Python endpoints.** Per-message latency and throughput include Python framing and JSON handling, which
   is identical across configurations but caps absolute throughput.
-- **Synthetic traffic** and a single device per session; no concurrent-device load test.
+- **Synthetic traffic.** The many-devices experiment goes up to 100 devices only, with both ends on one
+  machine and every simulated device using the same test certificate.
 - **Replay guard assumes the device never reuses a sequence number**, including across restarts.
 - **Out of scope:** side channels, compromised endpoints, denial of service, certificate revocation,
   correctness of OpenSSL's ML-KEM / ML-DSA implementations.

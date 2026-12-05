@@ -67,3 +67,12 @@ def test_resource_probe_reports_memory_held_per_open_session(pki_root):
     assert all(r["sessions"] == 50 and r["peak_rss_kb"] > 1000 for r in rows)
     # 50 open sessions (both endpoints each) must occupy memory that the idle process did not.
     assert all(r["rss_with_sessions_kb"] > r["rss_baseline_kb"] and r["kb_per_session"] > 0 for r in rows)
+
+
+@needs_net_admin
+def test_concurrent_setup_benchmark_brings_every_device_to_a_ready_session(pki_root):
+    rows = bench.measure_concurrent_setup(CONFIGS, pki_root, PROFILES["lan"], device_counts=(1, 8), reps=2)
+    assert sorted((r["config"], r["devices"], r["rep"]) for r in rows) == sorted(
+        (c, n, i) for c in CONFIGS for n in (1, 8) for i in range(2))
+    assert all(r["failed"] == 0 and r["median_ready_ms"] > 0 for r in rows)
+    assert all(r["all_ready_ms"] >= r["median_ready_ms"] for r in rows)   # all are ready only when the slowest is
