@@ -1,6 +1,8 @@
 """Gateway <-> acquisition server over a real TCP + TLS 1.3 connection on loopback."""
 import pytest
 
+from orbit import netem
+from orbit.configs import CONFIGS
 from orbit.gateway import ConnectionRejected, Gateway
 from orbit.instrument import Instrument, encode
 from orbit.server import AcquisitionServer
@@ -128,3 +130,20 @@ def test_two_devices_can_hold_sessions_at_the_same_time(cfg, start_server, conne
     one.send(Instrument("detector-01", seed=1).next())
     two.send(Instrument("detector-02", seed=2).next())
     assert sorted(server.accepted) == [("detector-01", 1), ("detector-02", 1)]
+
+
+def test_gateway_records_the_tcp_congestion_window_it_has_when_the_session_is_ready(cfg, start_server, connect):
+    gw = connect(cfg, start_server(cfg))
+    assert gw.info["congestion_window"] >= 10        # never below the kernel's initial window
+
+
+@pytest.mark.skipif(not netem.available(), reason="needs CAP_NET_ADMIN (use ./run.sh test)")
+def test_post_quantum_set_up_leaves_tcp_with_a_larger_window_than_classical(start_server, connect):
+    # On an Ethernet-sized link the post-quantum certificate flight is more packets than the initial
+    # window, so TCP has already opened its window by the time the session is ready. This is why
+    # bulk transfers in a post-quantum session can start slightly faster, not slower.
+    with netem.network(netem.PROFILES["wan"]):
+        window = {name: connect(CONFIGS[name], start_server(CONFIGS[name])).info["congestion_window"]
+                  for name in ("classical", "pqc")}
+    assert window["classical"] == 10
+    assert window["pqc"] > window["classical"]

@@ -8,6 +8,10 @@ initial congestion window and which had to wait for acknowledgements.
 
     python scripts/trace_handshake.py [pki_dir] [output.csv]
 
+It also records the congestion window the device's TCP connection has at the
+moment the session is ready (next to the packet file, as cwnd_after_setup.csv),
+which explains why bulk transfer in a post-quantum session does not start slower.
+
 Needs CAP_NET_ADMIN (netem) and CAP_NET_RAW (packet capture).
 """
 import csv
@@ -75,6 +79,27 @@ def trace(cfg, pki: Path, profile) -> list[dict]:
             for t, direction, payload, flags in packets]
 
 
+def windows_after_setup(pki: Path, profile, reps: int = 10) -> list[dict]:
+    """TCP congestion window (segments) of the device's connection when the session is ready."""
+    rows = []
+    with netem.network(profile):
+        for cfg in CONFIGS.values():
+            with AcquisitionServer(cfg, pki) as server:
+                for rep in range(reps):
+                    with Gateway(cfg, pki, "127.0.0.1", server.port) as gateway:
+                        rows.append({"config": cfg.name, "profile": profile.name, "rep": rep,
+                                     "cwnd_segments": gateway.info["congestion_window"]})
+    return rows
+
+
+def write_csv(rows: list[dict], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def summarise(rows: list[dict]) -> None:
     """Print bursts: packets sent by one side within 5 ms of each other."""
     bursts: list[list] = []
@@ -102,12 +127,17 @@ def main() -> int:
             print(f"\n{cfg.label} on '{profile_name}': session ready after {rows[0]['session_ready_ms']} ms")
             summarise(rows)
             all_rows += rows
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with out.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(all_rows[0]))
-        writer.writeheader()
-        writer.writerows(all_rows)
+    write_csv(all_rows, out)
     print(f"\n{len(all_rows)} packets written to {out}")
+
+    windows = [row for name in PROFILES for row in windows_after_setup(pki, netem.PROFILES[name])]
+    print("\nCongestion window when the session is ready (segments, every repetition):")
+    for name in PROFILES:
+        for cfg in CONFIGS.values():
+            values = sorted({r["cwnd_segments"] for r in windows if r["config"] == cfg.name and r["profile"] == name})
+            print(f"    {cfg.label:13s} on '{name}': {values}")
+    write_csv(windows, out.with_name("cwnd_after_setup.csv"))
+    print(f"{len(windows)} rows written to {out.with_name('cwnd_after_setup.csv')}")
     return 0
 
 

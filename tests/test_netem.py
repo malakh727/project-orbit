@@ -80,3 +80,19 @@ def test_raised_initial_window_is_applied_and_then_reset():
     with netem.network(PROFILES["wan-iw30"]):
         assert netem.link_state()["initcwnd"] == 30
     assert netem.link_state()["initcwnd"] is None
+
+
+def test_congestion_window_of_a_new_connection_is_the_kernel_initial_window():
+    listener = socket.create_server(("127.0.0.1", 0))
+    with socket.create_connection(listener.getsockname()) as s:
+        assert netem.congestion_window(s) == 10          # Linux default, RFC 6928
+    listener.close()
+
+
+@needs_net_admin
+def test_tuned_profile_really_raises_the_initial_window_of_new_connections():
+    with netem.network(PROFILES["wan-iw30"]):
+        listener = socket.create_server(("127.0.0.1", 0))
+        with socket.create_connection(listener.getsockname()) as s:
+            assert netem.congestion_window(s) == 30
+        listener.close()

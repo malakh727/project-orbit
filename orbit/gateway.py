@@ -16,6 +16,7 @@ from orbit.channel import SERVER_NAME, client_context
 from orbit.configs import CryptoConfig
 from orbit.framing import ACK, END_STREAM, MEASUREMENT, READY, STREAM, FrameError, recv_frame, send_frame
 from orbit.instrument import encode
+from orbit.netem import congestion_window
 
 
 class ConnectionRejected(Exception):
@@ -66,7 +67,8 @@ class Gateway:
         self.timings = SessionTimings((connected - start) * 1e3, (handshaken - connected) * 1e3,
                                       (ready - start) * 1e3)
         self.info = {"version": tls.version(), "cipher": tls.cipher()[0], "group": tls.group(),
-                     "server_sigalg": tls.server_sigalg(), "client_sigalg": tls.client_sigalg()}
+                     "server_sigalg": tls.server_sigalg(), "client_sigalg": tls.client_sigalg(),
+                     "congestion_window": congestion_window(tls)}
         return self.timings
 
     def send(self, measurement: dict) -> dict:

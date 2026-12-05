@@ -13,6 +13,8 @@ extra round trip, exactly as it would on a real network.
 Needs CAP_NET_ADMIN. The settings live in the container's own network
 namespace and vanish with it; the host is never touched.
 """
+import socket
+import struct
 import subprocess
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -109,3 +111,10 @@ def network(profile: NetworkProfile, device: str = DEVICE):
         yield profile
     finally:
         clear(device)
+
+
+def congestion_window(sock) -> int:
+    """Current TCP congestion window of a connected socket, in segments (tcpi_snd_cwnd of Linux's tcp_info).
+    On a new connection this is the initial window; it grows as sent data is acknowledged."""
+    info = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 104)
+    return struct.unpack_from("I", info, 8 + 18 * 4)[0]     # 8 one-byte fields, then 32-bit fields; snd_cwnd is the 19th

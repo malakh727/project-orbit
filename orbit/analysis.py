@@ -26,6 +26,9 @@ COLOR = {"classical": "#257de0", "pqc": "#f47230", "hybrid": "#00b894"}
 INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 LABEL = {name: cfg.label for name, cfg in CONFIGS.items()}
 PROFILE_LABEL = {name: p.label for name, p in PROFILES.items()}
+# Panel titles: the full labels are wider than a panel when four panels share one row.
+PANEL_TITLE = {"lan": "Local link", "wan": "50 ms round trip", "lossy": "50 ms round trip,\n1% loss",
+               "wan-iw30": "50 ms round trip,\ninitial window 30"}
 SIZE_LABEL = {256: "256 B", 4096: "4 kB", 65536: "64 kB"}
 
 
@@ -79,7 +82,7 @@ def amortisation(setup_ms: dict[str, float], message_ms: float, messages: tuple[
 
 # ---- figures -------------------------------------------------------------
 def _style(ax, title: str, ylabel: str = "") -> None:
-    ax.set_title(title, loc="left", fontsize=9, color=INK, fontweight="bold", pad=8)
+    ax.set_title(title, loc="left", fontsize=8.5, color=INK, fontweight="bold", pad=8, linespacing=1.15)
     ax.set_ylabel(ylabel, fontsize=8, color=MUTED)
     for side in ("top", "right", "left"):
         ax.spines[side].set_visible(False)
@@ -122,13 +125,12 @@ def _stats(summary: pd.DataFrame, config: str, **where) -> tuple[float, float, f
     return row["median"], row["p25"], row["p75"]
 
 
-def _save(fig, path: Path) -> None:
+def _finish(fig):
     fig.tight_layout(rect=(0, 0, 1, 0.93))
-    fig.savefig(path, dpi=200, facecolor="white")
-    plt.close(fig)
+    return fig
 
 
-def fig_handshake_cost(compute: pd.DataFrame, path: Path) -> None:
+def fig_handshake_cost(compute: pd.DataFrame):
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.2, 3.1))
     directions = {"client_to_server_bytes": "Device → server", "server_to_client_bytes": "Server → device"}
     sizes = {c: [_stats(summarise(compute, ["config"], col), c) for col in directions] for c in COLOR}
@@ -139,22 +141,27 @@ def fig_handshake_cost(compute: pd.DataFrame, path: Path) -> None:
     _bars(right, list(sides.values()), cpu, value_format=".2f")
     _style(right, "Handshake compute time per side", "milliseconds")
     _legend(fig)
-    _save(fig, path)
+    return _finish(fig)
 
 
-def fig_session_setup(network: pd.DataFrame, path: Path) -> None:
+def fig_session_setup(network: pd.DataFrame):
     summary = summarise(network, ["profile", "config"], "session_ready_ms")
     profiles = [p for p in PROFILE_LABEL if p in set(summary["profile"])]
     fig, axes = plt.subplots(1, len(profiles), figsize=(7.2, 3.1), squeeze=False)
     for ax, profile in zip(axes[0], profiles):
         _bars(ax, [""], {c: [_stats(summary, c, profile=profile)] for c in COLOR}, value_format=".0f")
-        _style(ax, PROFILE_LABEL[profile], "ms until session is ready" if ax is axes[0][0] else "")
-        ax.title.set_fontsize(8)
+        _style(ax, PANEL_TITLE.get(profile, profile), "ms until session is ready" if ax is axes[0][0] else "")
+    # Panels with the same link delay get one scale, so the tuned bars can be compared by eye with the untuned ones.
+    for delay in {PROFILES[p].delay_ms for p in profiles}:
+        same_link = [ax for ax, p in zip(axes[0], profiles) if PROFILES[p].delay_ms == delay]
+        top = max(ax.get_ylim()[1] for ax in same_link)
+        for ax in same_link:
+            ax.set_ylim(0, top)
     _legend(fig)
-    _save(fig, path)
+    return _finish(fig)
 
 
-def _by_payload(df: pd.DataFrame, value: str, ylabel: str, path: Path) -> None:
+def fig_by_payload(df: pd.DataFrame, value: str, ylabel: str):
     summary = summarise(df, ["profile", "payload_bytes", "config"], value)
     profiles = [p for p in PROFILE_LABEL if p in set(summary["profile"])]
     sizes = sorted(summary["payload_bytes"].unique())
@@ -162,11 +169,21 @@ def _by_payload(df: pd.DataFrame, value: str, ylabel: str, path: Path) -> None:
     for ax, profile in zip(axes[0], profiles):
         stats = {c: [_stats(summary, c, profile=profile, payload_bytes=s) for s in sizes] for c in COLOR}
         _bars(ax, [SIZE_LABEL.get(int(s), f"{s} B") for s in sizes], stats)
-        _style(ax, PROFILE_LABEL[profile], ylabel if ax is axes[0][0] else "")
-        ax.title.set_fontsize(8)
+        _style(ax, PANEL_TITLE.get(profile, profile), ylabel if ax is axes[0][0] else "")
         ax.set_xlabel("measurement size", fontsize=8, color=MUTED)
     _legend(fig)
-    _save(fig, path)
+    return _finish(fig)
+
+
+def draw_figures(data: dict[str, pd.DataFrame]) -> dict:
+    """Every figure of the report, by file name without extension."""
+    plt.rcParams.update({"font.family": "sans-serif", "text.color": INK})
+    return {
+        "fig1_handshake_cost": fig_handshake_cost(data["handshake_compute"]),
+        "fig2_session_setup": fig_session_setup(data["handshake_network"]),
+        "fig3_latency": fig_by_payload(data["latency"], "latency_ms", "ms per acknowledged measurement"),
+        "fig4_throughput": fig_by_payload(data["throughput"], "mbit_per_s", "Mbit/s of measurements"),
+    }
 
 
 # ---- summary document ----------------------------------------------------
@@ -185,7 +202,10 @@ def _md(df: pd.DataFrame, formats: dict[str, str] | None = None) -> str:
 
 
 def _pretty(df: pd.DataFrame) -> pd.DataFrame:
-    out = df.copy()
+    """Readable names, and rows in one fixed order (the raw files are in shuffled measurement order)."""
+    rank = {"profile": {p: i for i, p in enumerate(PROFILE_LABEL)}, "config": {c: i for i, c in enumerate(COLOR)}}
+    keys = [c for c in ("profile", "payload_bytes", "config") if c in df]
+    out = df.sort_values(keys, key=lambda s: s.map(rank[s.name]) if s.name in rank else s, kind="stable") if keys else df.copy()
     if "config" in out:
         out["config"] = out["config"].map(LABEL).fillna(out["config"])
     if "profile" in out:
@@ -285,11 +305,9 @@ def build_report(raw_dir: Path, figures_dir: Path, summary_path: Path) -> None:
     data = {p.stem: pd.read_csv(p) for p in raw_dir.glob("*.csv")}
     environment = json.loads((raw_dir / "environment.json").read_text()) if (raw_dir / "environment.json").exists() else {}
     figures_dir.mkdir(parents=True, exist_ok=True)
-    plt.rcParams.update({"font.family": "sans-serif", "text.color": INK})
-    fig_handshake_cost(data["handshake_compute"], figures_dir / "fig1_handshake_cost.png")
-    fig_session_setup(data["handshake_network"], figures_dir / "fig2_session_setup.png")
-    _by_payload(data["latency"], "latency_ms", "ms per acknowledged measurement", figures_dir / "fig3_latency.png")
-    _by_payload(data["throughput"], "mbit_per_s", "Mbit/s of measurements", figures_dir / "fig4_throughput.png")
+    for name, fig in draw_figures(data).items():
+        fig.savefig(figures_dir / f"{name}.png", dpi=200, facecolor="white")
+        plt.close(fig)
     write_summary(data, environment, summary_path)
 
 

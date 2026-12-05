@@ -1,5 +1,6 @@
 import pandas as pd
 import pytest
+from matplotlib.text import Text
 
 from orbit import analysis
 
@@ -84,3 +85,59 @@ def test_report_writes_every_figure_and_a_summary_from_raw_results(raw_dir, tmp_
     summary = (out / "summary.md").read_text()
     for expected in ("Post-quantum", "Hybrid", "Classical", "n =", "median", "Measurement modified in transit"):
         assert expected in summary
+
+
+def _panel_titles(fig):
+    for ax in fig.axes:
+        text = ax.get_title(loc="left")
+        if text:
+            yield ax, next(t for t in ax.findobj(Text) if t.get_text() == text)
+
+
+def test_no_panel_title_is_wider_than_its_panel(raw_dir):
+    data = {p.stem: pd.read_csv(p) for p in raw_dir.glob("*.csv")}
+    figures = analysis.draw_figures(data)
+    assert sorted(figures) == ["fig1_handshake_cost", "fig2_session_setup", "fig3_latency", "fig4_throughput"]
+    for name, fig in figures.items():
+        fig.canvas.draw()
+        for ax, title in _panel_titles(fig):
+            overflow = title.get_window_extent().x1 - ax.get_window_extent().x1
+            assert overflow <= 1, f"{name}: title {title.get_text()!r} runs {overflow:.0f} px past its panel"
+
+
+def test_long_link_panels_of_the_setup_figure_share_one_scale():
+    medians = {"lan": (3, 6, 3), "wan": (157, 257, 158), "wan-iw30": (157, 161, 158)}
+    rows = [{"config": c, "profile": p, "session_ready_ms": ms + r}
+            for p, by_config in medians.items()
+            for c, ms in zip(("classical", "pqc", "hybrid"), by_config) for r in range(3)]
+    local, long_link, tuned = analysis.fig_session_setup(pd.DataFrame(rows)).axes
+    assert long_link.get_ylim() == tuned.get_ylim()    # tuned bars must be comparable by eye with the untuned ones
+    assert local.get_ylim()[1] < 20                    # the local link keeps its own, much smaller, scale
+
+
+def _config_columns(markdown: str) -> list[list[str]]:
+    """The values of the `config` column of every markdown table that has one."""
+    columns, current, index = [], None, None
+    for line in markdown.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else None
+        if cells is None:
+            current = index = None
+        elif current is None:
+            index = cells.index("config") if "config" in cells else None
+            current = []
+            if index is not None:
+                columns.append(current)
+        elif index is not None and not set(cells[index]) <= {"-", " "}:
+            current.append(cells[index])
+    return columns
+
+
+def test_summary_lists_configurations_in_one_fixed_order_whatever_the_measurement_order(raw_dir, tmp_path):
+    for name in ("handshake_compute", "handshake_network", "latency", "throughput"):
+        path = raw_dir / f"{name}.csv"
+        pd.read_csv(path).iloc[::-1].to_csv(path, index=False)      # measurements arrive in shuffled order
+    analysis.build_report(raw_dir, figures_dir=tmp_path / "f", summary_path=tmp_path / "summary.md")
+    columns = _config_columns((tmp_path / "summary.md").read_text())
+    assert len(columns) >= 6
+    for column in columns:
+        assert column == ["Classical", "Post-quantum", "Hybrid"] * (len(column) // 3)
