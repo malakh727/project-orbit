@@ -151,3 +151,25 @@ class AcquisitionServer:
 
 def _reason(exc: Exception) -> str:
     return getattr(exc, "reason", None) or f"{type(exc).__name__}: {exc}"
+
+
+def main() -> int:
+    """Run one server as its own process:  python -m orbit.server <config> <pki_dir>"""
+    import signal
+    import sys
+
+    from orbit.configs import ALL_CONFIGS
+
+    server = AcquisitionServer(ALL_CONFIGS[sys.argv[1]], Path(sys.argv[2]))
+    server.start()
+    print(f"LISTENING {server.port}", flush=True)
+    stopped = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stopped.set())
+    signal.signal(signal.SIGINT, lambda *_: stopped.set())
+    stopped.wait()
+    server.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
