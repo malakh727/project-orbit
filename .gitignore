@@ -7,3 +7,4 @@ pki/
 # local paper PDFs (copyright) and scratch
 papers/
 .venv/
+paper/node_modules/

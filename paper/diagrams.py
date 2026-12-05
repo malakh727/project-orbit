@@ -1,11 +1,12 @@
-"""Draw the two hand-made diagrams of the paper (they illustrate the design; they contain no measured data).
+"""Figures made only for the paper.
 
     python paper/diagrams.py [output_dir]        # default: paper/figures
 
-  architecture.png    the system under test and where each protection sits
-  server_checks.png   flowchart of what the server does with a connection and with each record
+  architecture.png         the system under test and where each protection sits (drawn by hand, no data)
+  server_checks.png        flowchart of what the server does with a connection and each record (no data)
+  handshake_timeline.png   three of the captured session set-ups, from results/raw/handshake_packets.csv
 
-The data figures of the paper come from orbit/analysis.py instead.
+The other data figures of the paper are used as they are from results/figures/ (orbit/analysis.py).
 """
 import sys
 from pathlib import Path
@@ -14,7 +15,12 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import pandas as pd  # noqa: E402
 from matplotlib.patches import FancyBboxPatch, Polygon  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from orbit import analysis  # noqa: E402
 
 INK, MUTED, LINE, ZONE, STEP = "#191919", "#666666", "#8a8a8a", "#f3f3f3", "#e8f0fb"
 ACCEPT, REJECT, SESSION = "#1e7f5c", "#b03a2e", "#257de0"
@@ -100,44 +106,51 @@ def architecture(path: Path) -> None:
     plt.close(fig)
 
 
-def _diamond(ax, cx, cy, w, h, text, size=7.2):
+def _diamond(ax, cx, cy, w, h, text, size=6.8):
     ax.add_patch(Polygon([(cx - w / 2, cy), (cx, cy + h / 2), (cx + w / 2, cy), (cx, cy - h / 2)], closed=True,
                          facecolor=STEP, edgecolor=LINE, linewidth=1))
     ax.text(cx, cy, text, ha="center", va="center", fontsize=size, color=INK, linespacing=1.2)
 
 
 def server_checks(path: Path) -> None:
-    fig, ax = _canvas(6.4, 4.5, 100, 70.3)
-    cx, w = 30, 52            # centre and width of the main column
-    rows = {"connect": 66, "cert": 56.5, "ready": 47, "tag": 37.5, "identity": 27, "fresh": 16.5, "store": 5.5}
+    """Left-to-right flowchart, drawn at the width of the text column so that its labels print at full size."""
+    fig, ax = _canvas(6.5, 2.0, 100, 30.8)
+    row, top, bottom = 18.5, 27.4, 1.2          # main row centre, loop line, lower edge of the reject boxes
+    dw, dh, bw, bh, rh, gap = 12.8, 12.6, 13.2, 9.8, 6.8, 2.98
+    order = ["cert", "ready", "tag", "identity", "fresh", "store"]
+    half = {"cert": dw / 2, "ready": bw / 2, "tag": dw / 2, "identity": dw / 2, "fresh": dw / 2, "store": bw / 2}
+    centre, x = {}, 7.0                         # nodes are laid out left to right with equal gaps
+    for name in order:
+        centre[name] = x + half[name]
+        x += 2 * half[name] + gap
 
-    _box(ax, cx - 19, rows["connect"] - 2.6, 38, 5.2, "Device opens a connection", weight="bold")
-    _diamond(ax, cx, rows["cert"], w, 9, "Device certificate chains to\nthe trusted CA?  (TLS 1.3 handshake)")
-    _box(ax, cx - 24, rows["ready"] - 2.9, 48, 5.8, "Session ready: the device name is taken from\nthe certificate. Wait for the next record")
-    _diamond(ax, cx, rows["tag"], w, 9, "AES-256-GCM tag of the\nrecord valid?")
-    _diamond(ax, cx, rows["identity"], w, 9, "device_id in the record equals\nthe certificate name?")
-    _diamond(ax, cx, rows["fresh"], w, 9, "Sequence number higher than the last\none accepted from this device?")
-    _box(ax, cx - 24, rows["store"] - 2.9, 48, 5.8, "Store the measurement · remember its number ·\nacknowledge “accepted”",
-         edge=ACCEPT)
+    ax.text(3.4, row + 2.7, "device\nconnects", ha="center", va="center", fontsize=6.4, color=MUTED, linespacing=1.15)
+    _arrow(ax, (0.6, row), (centre["cert"] - dw / 2, row))
+    _diamond(ax, centre["cert"], row, dw, dh, "Device\ncertificate\nvalid?")
+    _box(ax, centre["ready"] - bw / 2, row - bh / 2, bw, bh, "Session ready:\nname taken from\nthe certificate", size=6.3)
+    _diamond(ax, centre["tag"], row, dw, dh, "Record\nAES-GCM tag\nvalid?")
+    _diamond(ax, centre["identity"], row, dw, dh, "device_id =\ncertificate\nname?", size=6.5)
+    _diamond(ax, centre["fresh"], row, dw, dh, "Sequence\nnumber new for\nthis device?", size=6.5)
+    _box(ax, centre["store"] - bw / 2, row - bh / 2, bw, bh, "Store, remember\nthe number, reply\n“accepted”",
+         edge=ACCEPT, size=6.3)
 
-    order = ["connect", "cert", "ready", "tag", "identity", "fresh", "store"]
-    half = {"connect": 2.6, "cert": 4.5, "ready": 2.9, "tag": 4.5, "identity": 4.5, "fresh": 4.5, "store": 2.9}
     for a, b in zip(order, order[1:]):
-        _arrow(ax, (cx, rows[a] - half[a]), (cx, rows[b] + half[b]))
-        if a in ("cert", "tag", "identity", "fresh"):
-            ax.text(cx + 1.5, rows[a] - half[a] - 1.1, "yes", fontsize=6.8, color=MUTED, va="center")
+        _arrow(ax, (centre[a] + half[a], row), (centre[b] - half[b], row))
+        if a != "ready":
+            ax.text(centre[a] + half[a] - 0.5, row + 1.7, "yes", fontsize=6, color=MUTED, va="center")
 
-    rejects = {"cert": "Refuse the connection\n(TLS alert, no session)", "tag": "Close the session\n(bad_record_mac alert)",
+    rejects = {"cert": "Refuse connection\n(TLS alert)", "tag": "Close the session\n(bad_record_mac)",
                "identity": "Reject the record:\nidentity mismatch", "fresh": "Reject the record:\nreplay"}
-    for row, text in rejects.items():
-        _arrow(ax, (cx + w / 2, rows[row]), (66, rows[row]), color=REJECT)
-        ax.text(cx + w / 2 + 2.6, rows[row] + 1.4, "no", fontsize=6.8, color=MUTED, va="center")
-        _box(ax, 66, rows[row] - 3.3, 32, 6.6, text, edge=REJECT, size=7)
+    for name, text in rejects.items():
+        _arrow(ax, (centre[name], row - dh / 2), (centre[name], bottom + rh), color=REJECT)
+        ax.text(centre[name] + 0.9, (row - dh / 2 + bottom + rh) / 2, "no", fontsize=6, color=MUTED, va="center")
+        _box(ax, centre[name] - 7.4, bottom, 14.8, rh, text, edge=REJECT, size=6.4)
 
-    # after storing, the server waits for the next record
-    ax.plot([cx - 24, 1.5, 1.5], [rows["store"], rows["store"], rows["ready"]], color=INK, linewidth=1.1)
-    _arrow(ax, (1.5, rows["ready"]), (cx - 24, rows["ready"]))
-    ax.text(2.8, (rows["store"] + rows["ready"]) / 2, "next record", fontsize=6.8, color=MUTED, rotation=90, va="center")
+    # after storing, the server waits for the next record of the same session
+    ax.plot([centre["store"], centre["store"], centre["ready"]], [row + bh / 2, top, top], color=INK, linewidth=1.1)
+    _arrow(ax, (centre["ready"], top), (centre["ready"], row + bh / 2))
+    ax.text((centre["store"] + centre["ready"]) / 2, top + 1.5, "next record", fontsize=6.2, color=MUTED, ha="center",
+            va="center")
     fig.savefig(path, dpi=200, facecolor="white")
     plt.close(fig)
 
@@ -148,6 +161,10 @@ def main() -> int:
     plt.rcParams.update({"font.family": "sans-serif", "text.color": INK})
     architecture(out / "architecture.png")
     server_checks(out / "server_checks.png")
+    timeline = analysis.fig_handshake_timeline(pd.read_csv(REPO / "results/raw/handshake_packets.csv"),
+                                               lanes=[("classical", "wan"), ("pqc", "wan"), ("pqc", "wan-iw30")])
+    timeline.savefig(out / "handshake_timeline.png", dpi=200, facecolor="white")
+    plt.close(timeline)
     print(f"diagrams written to {out}/")
     return 0
 

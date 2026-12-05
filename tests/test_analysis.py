@@ -184,3 +184,10 @@ def test_timeline_figure_has_one_lane_per_captured_session_with_the_ready_time_m
     # classical, post-quantum and hybrid on the plain link, then the post-quantum session on the tuned link
     assert len(titles) == 4 and titles[0].startswith("Classical") and "initial window 30" in titles[-1]
     assert sum("250" in t.get_text() for t in fig.axes[1].texts) == 1      # "ready at 250 ms" on the post-quantum lane
+
+
+def test_timeline_can_be_limited_to_chosen_sessions(raw_dir):
+    packets = pd.read_csv(raw_dir / "handshake_packets.csv")
+    fig = analysis.fig_handshake_timeline(packets, lanes=[("classical", "wan"), ("pqc", "wan-iw30")])
+    titles = [ax.get_title(loc="left") for ax in fig.axes]
+    assert len(titles) == 2 and titles[0].startswith("Classical") and titles[1].startswith("Post-quantum")

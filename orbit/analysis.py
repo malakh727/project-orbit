@@ -192,12 +192,13 @@ def fig_by_payload(df: pd.DataFrame, value: str, ylabel: str):
     return _finish(fig)
 
 
-def fig_handshake_timeline(packets: pd.DataFrame):
-    """Ladder diagram of one captured session set-up per lane: what each side sent, and when."""
-    wanted = [("classical", "wan"), ("pqc", "wan"), ("hybrid", "wan"), ("pqc", "wan-iw30")]
+def fig_handshake_timeline(packets: pd.DataFrame, lanes: list[tuple[str, str]] | None = None):
+    """Ladder diagram of one captured session set-up per lane: what each side sent, and when.
+    A lane is a (configuration, link profile) pair; by default every captured session of interest is drawn."""
+    wanted = lanes or [("classical", "wan"), ("pqc", "wan"), ("hybrid", "wan"), ("pqc", "wan-iw30")]
     seen = set(zip(packets["config"], packets["profile"]))
     lanes = [lane for lane in wanted if lane in seen]
-    fig, axes = plt.subplots(len(lanes), 1, figsize=(7.2, 1.45 * len(lanes) + 0.5), sharex=True, squeeze=False)
+    fig, axes = plt.subplots(len(lanes), 1, figsize=(7.2, 1.3 * len(lanes) + 0.5), sharex=True, squeeze=False)
     end = packets["session_ready_ms"].max() * 1.08
     for ax, (config, profile) in zip(axes[:, 0], lanes):
         rows = packets[(packets["config"] == config) & (packets["profile"] == profile)]

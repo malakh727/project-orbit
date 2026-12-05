@@ -1,0 +1,7 @@
+{
+  "name": "orbit-paper",
+  "private": true,
+  "description": "Builds the first draft of the research paper as a Word document",
+  "scripts": { "build": "node build_paper.js" },
+  "dependencies": { "docx": "9.5.1" }
+}
