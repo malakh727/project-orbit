@@ -1,0 +1,100 @@
+{
+  "timestamp_utc": "2026-12-05T12:58:34+00:00",
+  "python": "3.15.2",
+  "openssl": "OpenSSL 3.5.9 29 Sep 2026",
+  "kernel": "5.15.49-linuxkit-pr",
+  "machine": "x86_64",
+  "cpu": "AMD Ryzen 7 4800H with Radeon Graphics",
+  "tcp_congestion_control": "cubic",
+  "configs": {
+    "classical": {
+      "name": "classical",
+      "label": "Classical",
+      "tls_group": "X25519",
+      "cert_alg": "ecdsa-p256",
+      "sigalg": "ecdsa_secp256r1_sha256",
+      "summary": "ECDHE over Curve25519, ECDSA P-256 certificates. Today's baseline; broken by Shor's algorithm."
+    },
+    "pqc": {
+      "name": "pqc",
+      "label": "Post-quantum",
+      "tls_group": "MLKEM768",
+      "cert_alg": "ml-dsa-65",
+      "sigalg": "mldsa65",
+      "summary": "ML-KEM-768 (FIPS 203) key establishment, ML-DSA-65 (FIPS 204) certificates. No classical algorithm."
+    },
+    "hybrid": {
+      "name": "hybrid",
+      "label": "Hybrid",
+      "tls_group": "X25519MLKEM768",
+      "cert_alg": "ecdsa-p256",
+      "sigalg": "ecdsa_secp256r1_sha256",
+      "summary": "X25519MLKEM768 hybrid key establishment, ECDSA P-256 certificates. The migration profile deployed today: confidentiality survives if either X25519 or ML-KEM holds; authentication is still classical."
+    }
+  },
+  "profiles": {
+    "lan": {
+      "name": "lan",
+      "label": "Local link",
+      "delay_ms": 0,
+      "loss_pct": 0,
+      "initcwnd": null
+    },
+    "wan": {
+      "name": "wan",
+      "label": "Long link (50 ms round trip)",
+      "delay_ms": 25,
+      "loss_pct": 0,
+      "initcwnd": null
+    },
+    "lossy": {
+      "name": "lossy",
+      "label": "Long lossy link (50 ms round trip, 1% loss)",
+      "delay_ms": 25,
+      "loss_pct": 1,
+      "initcwnd": null
+    },
+    "wan-iw30": {
+      "name": "wan-iw30",
+      "label": "Long link, initial window 30",
+      "delay_ms": 25,
+      "loss_pct": 0,
+      "initcwnd": 30
+    }
+  },
+  "plan": {
+    "compute_reps": 300,
+    "primitive_reps": 300,
+    "handshake_reps": {
+      "lan": 100,
+      "wan": 50,
+      "lossy": 150,
+      "wan-iw30": 50
+    },
+    "latency_sessions": {
+      "lan": 30,
+      "wan": 15,
+      "lossy": 15
+    },
+    "latency_messages": 20,
+    "throughput_reps": {
+      "lan": 20,
+      "wan": 10,
+      "lossy": 10
+    },
+    "throughput_bytes": {
+      "lan": 4194304,
+      "wan": 2097152,
+      "lossy": 524288
+    },
+    "resource_handshakes": 200,
+    "resource_reps": 5
+  },
+  "quick": false,
+  "profiles_run": [
+    "lan",
+    "wan",
+    "lossy",
+    "wan-iw30"
+  ]
+}

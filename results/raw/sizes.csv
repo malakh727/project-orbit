@@ -1,0 +1,16 @@
+algorithm,object,bytes
+X25519,public key,32
+X25519,shared secret,32
+ML-KEM-768,public key,1184
+ML-KEM-768,ciphertext,1088
+ML-KEM-768,shared secret,32
+ECDSA P-256,public key,65
+ECDSA P-256,signature,72
+ML-DSA-65,public key,1952
+ML-DSA-65,signature,3309
+ECDSA P-256,device certificate,433
+ECDSA P-256,issuing CA certificate,423
+ECDSA P-256,certificate chain sent,856
+ML-DSA-65,device certificate,5557
+ML-DSA-65,issuing CA certificate,5548
+ML-DSA-65,certificate chain sent,11105

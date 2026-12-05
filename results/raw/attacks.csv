@@ -1,0 +1,22 @@
+attack,config,title,defence,expected_defended,defended,evidence
+tamper_in_transit,classical,Measurement modified in transit,AES-256-GCM record authentication (TLS 1.3),True,True,"server error: RECORD_LAYER_FAILURE; TLS alert sent to device: SSLV3_ALERT_BAD_RECORD_MAC; stored [('detector-01', 1)]"
+replay_tls_record,classical,Encrypted record re-sent on the wire,TLS 1.3 per-record sequence number in the AEAD nonce,True,True,"server error: RECORD_LAYER_FAILURE; TLS alert sent to device: SSLV3_ALERT_BAD_RECORD_MAC; stored [('detector-01', 1), ('detector-01', 2)]"
+replay_measurement,classical,Old measurement resubmitted in a new session,Application sequence numbers + server replay guard,True,True,server verdict: replay; measurement 1 stored 1 time(s)
+replay_measurement_unprotected,classical,"Same replay, server replay guard switched off (control)",None: TLS alone does not provide freshness across sessions,False,False,server verdict: accepted; measurement 1 stored 2 time(s)
+impersonate_device,classical,Device certificate from an untrusted CA,Mutual TLS: certificate chain validation by the server,True,True,server: CERTIFICATE_VERIFY_FAILED
+impersonate_server,classical,Fake acquisition server,Server certificate validation by the device,True,True,device: CERTIFICATE_VERIFY_FAILED
+spoof_device_id,classical,Authenticated device claims another device's ID,Server binds device_id to the certificate identity,True,True,server verdict: identity_mismatch
+tamper_in_transit,pqc,Measurement modified in transit,AES-256-GCM record authentication (TLS 1.3),True,True,"server error: RECORD_LAYER_FAILURE; TLS alert sent to device: SSLV3_ALERT_BAD_RECORD_MAC; stored [('detector-01', 1)]"
+replay_tls_record,pqc,Encrypted record re-sent on the wire,TLS 1.3 per-record sequence number in the AEAD nonce,True,True,"server error: RECORD_LAYER_FAILURE; TLS alert sent to device: SSLV3_ALERT_BAD_RECORD_MAC; stored [('detector-01', 1), ('detector-01', 2)]"
+replay_measurement,pqc,Old measurement resubmitted in a new session,Application sequence numbers + server replay guard,True,True,server verdict: replay; measurement 1 stored 1 time(s)
+replay_measurement_unprotected,pqc,"Same replay, server replay guard switched off (control)",None: TLS alone does not provide freshness across sessions,False,False,server verdict: accepted; measurement 1 stored 2 time(s)
+impersonate_device,pqc,Device certificate from an untrusted CA,Mutual TLS: certificate chain validation by the server,True,True,server: CERTIFICATE_VERIFY_FAILED
+impersonate_server,pqc,Fake acquisition server,Server certificate validation by the device,True,True,device: CERTIFICATE_VERIFY_FAILED
+spoof_device_id,pqc,Authenticated device claims another device's ID,Server binds device_id to the certificate identity,True,True,server verdict: identity_mismatch
+tamper_in_transit,hybrid,Measurement modified in transit,AES-256-GCM record authentication (TLS 1.3),True,True,"server error: RECORD_LAYER_FAILURE; TLS alert sent to device: SSLV3_ALERT_BAD_RECORD_MAC; stored [('detector-01', 1)]"
+replay_tls_record,hybrid,Encrypted record re-sent on the wire,TLS 1.3 per-record sequence number in the AEAD nonce,True,True,"server error: RECORD_LAYER_FAILURE; TLS alert sent to device: SSLV3_ALERT_BAD_RECORD_MAC; stored [('detector-01', 1), ('detector-01', 2)]"
+replay_measurement,hybrid,Old measurement resubmitted in a new session,Application sequence numbers + server replay guard,True,True,server verdict: replay; measurement 1 stored 1 time(s)
+replay_measurement_unprotected,hybrid,"Same replay, server replay guard switched off (control)",None: TLS alone does not provide freshness across sessions,False,False,server verdict: accepted; measurement 1 stored 2 time(s)
+impersonate_device,hybrid,Device certificate from an untrusted CA,Mutual TLS: certificate chain validation by the server,True,True,server: CERTIFICATE_VERIFY_FAILED
+impersonate_server,hybrid,Fake acquisition server,Server certificate validation by the device,True,True,device: CERTIFICATE_VERIFY_FAILED
+spoof_device_id,hybrid,Authenticated device claims another device's ID,Server binds device_id to the certificate identity,True,True,server verdict: identity_mismatch
