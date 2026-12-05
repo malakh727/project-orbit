@@ -9,8 +9,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 IMAGE=project-orbit:latest
 # NET_ADMIN is needed only for `tc netem` (delay/loss emulation on the container's own loopback).
-RUN=(docker run --rm --cap-add NET_ADMIN -v "$PWD":/work -w /work)
-[ -t 0 ] && RUN+=(-it)
+RUN=(docker run --rm -i --cap-add NET_ADMIN -v "$PWD":/work -w /work)
+[ -t 0 ] && RUN+=(-t)
 
 case "${1:-help}" in
   build) docker build -t "$IMAGE" . ;;

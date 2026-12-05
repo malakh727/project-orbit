@@ -23,14 +23,14 @@ from orbit.replay import ReplayGuard
 
 class AcquisitionServer:
     def __init__(self, cfg: CryptoConfig, pki_root: Path, host: str = "127.0.0.1", port: int = 0,
-                 replay_protection: bool = True) -> None:
+                 replay_protection: bool = True, identity: str = "server") -> None:
         self.cfg = cfg
         self.replay_protection = replay_protection
         self.accepted: list[tuple[str, int]] = []   # (device_id, sequence_number) of stored measurements
         self.events: list[dict] = []                # everything the server refused, and why
         self.port = port
         self._host = host
-        self._ctx = server_context(cfg, pki_root)
+        self._ctx = server_context(cfg, pki_root, identity=identity)
         self._guard = ReplayGuard()
         self._lock = threading.Lock()
         self._idle = threading.Condition(self._lock)
