@@ -1,0 +1,6 @@
+{
+  "name": "project-orbit-slides",
+  "private": true,
+  "description": "Builds the presentation of Project ORBIT",
+  "dependencies": { "pptxgenjs": "3.12.0" }
+}

@@ -8,3 +8,4 @@ pki/
 papers/
 .venv/
 paper/node_modules/
+slides/node_modules/
