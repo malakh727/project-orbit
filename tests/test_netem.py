@@ -63,3 +63,20 @@ def test_link_is_prepared_like_an_ethernet_path():
         state = netem.link_state()
     assert state["mtu"] == 1500
     assert state["segmentation_offload"] is False
+
+
+def test_default_profiles_leave_the_initial_congestion_window_alone():
+    assert "initcwnd" not in netem.route_command(PROFILES["wan"])
+
+
+def test_tuned_profile_raises_the_initial_congestion_and_receive_windows():
+    command = netem.route_command(PROFILES["wan-iw30"])
+    assert command[command.index("initcwnd") + 1] == "30"
+    assert command[command.index("initrwnd") + 1] == "30"
+
+
+@needs_net_admin
+def test_raised_initial_window_is_applied_and_then_reset():
+    with netem.network(PROFILES["wan-iw30"]):
+        assert netem.link_state()["initcwnd"] == 30
+    assert netem.link_state()["initcwnd"] is None

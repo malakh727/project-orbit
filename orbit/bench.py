@@ -231,7 +231,7 @@ def environment() -> dict:
 class Plan:
     compute_reps: int = 300
     primitive_reps: int = 300
-    handshake_reps: dict = field(default_factory=lambda: {"lan": 100, "wan": 50, "lossy": 150})
+    handshake_reps: dict = field(default_factory=lambda: {"lan": 100, "wan": 50, "lossy": 150, "wan-iw30": 50})
     latency_sessions: dict = field(default_factory=lambda: {"lan": 30, "wan": 15, "lossy": 15})
     latency_messages: int = 20
     throughput_reps: dict = field(default_factory=lambda: {"lan": 20, "wan": 10, "lossy": 10})
@@ -240,7 +240,7 @@ class Plan:
     resource_reps: int = 5
 
 
-QUICK = Plan(compute_reps=5, primitive_reps=5, handshake_reps={"lan": 3, "wan": 2, "lossy": 2},
+QUICK = Plan(compute_reps=5, primitive_reps=5, handshake_reps={"lan": 3, "wan": 2, "lossy": 2, "wan-iw30": 2},
              latency_sessions={"lan": 2, "wan": 1, "lossy": 1}, latency_messages=3,
              throughput_reps={"lan": 1, "wan": 1, "lossy": 1},
              throughput_bytes={"lan": 1 << 18, "wan": 1 << 17, "lossy": 1 << 17},
@@ -283,12 +283,17 @@ def main() -> int:
         write_csv(args.out / "sizes.csv", primitives.object_sizes() + primitives.certificate_sizes(args.pki))
     run("resources", lambda: measure_resources(CONFIGS, args.pki, plan.resource_handshakes, plan.resource_reps))
     run("attacks", lambda: [asdict(r) for r in attacks.run_all(args.pki)])
-    run("handshake_network", lambda: [row for p in profiles for row in measure_handshake_network(
-        CONFIGS, args.pki, p, plan.handshake_reps[p.name])])
-    run("latency", lambda: [row for p in profiles for row in measure_latency(
-        CONFIGS, args.pki, p, PAYLOAD_SIZES, plan.latency_sessions[p.name], plan.latency_messages)])
-    run("throughput", lambda: [row for p in profiles for row in measure_throughput(
-        CONFIGS, args.pki, p, PAYLOAD_SIZES, plan.throughput_reps[p.name], plan.throughput_bytes[p.name])])
+    # A profile takes part in an experiment only if the plan gives it a repetition count there.
+    run("handshake_network", lambda: [row for p in profiles if p.name in plan.handshake_reps
+                                      for row in measure_handshake_network(
+                                          CONFIGS, args.pki, p, plan.handshake_reps[p.name])])
+    run("latency", lambda: [row for p in profiles if p.name in plan.latency_sessions
+                            for row in measure_latency(CONFIGS, args.pki, p, PAYLOAD_SIZES,
+                                                       plan.latency_sessions[p.name], plan.latency_messages)])
+    run("throughput", lambda: [row for p in profiles if p.name in plan.throughput_reps
+                               for row in measure_throughput(CONFIGS, args.pki, p, PAYLOAD_SIZES,
+                                                             plan.throughput_reps[p.name],
+                                                             plan.throughput_bytes[p.name])])
     print(f"done in {perf_counter() - started:.1f}s, results in {args.out}/")
     return 0
 
