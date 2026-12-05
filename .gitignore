@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# generated key material: never commit private keys, regenerate with ./run.sh pki
+pki/
+*.key
+# local paper PDFs (copyright) and scratch
+papers/
+.venv/

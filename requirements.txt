@@ -1,0 +1,6 @@
+# Pinned to the versions the results were produced with.
+cryptography==51.0.1   # primitive micro-benchmarks (ML-KEM, ML-DSA, X25519, ECDSA)
+numpy==2.5.5
+pandas==3.1.2          # analysis of the raw CSV results
+matplotlib==3.11.2     # figures
+pytest==9.2.0
