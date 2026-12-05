@@ -26,6 +26,12 @@ def test_relative_to_classical_gives_each_config_as_a_multiple_of_the_baseline()
     assert out.loc["pqc", "delta"] == 100
 
 
+def test_tail_share_is_the_fraction_of_observations_well_above_the_group_median():
+    df = pd.DataFrame({"config": ["a"] * 10, "ms": [100.0] * 8 + [130.0, 900.0]})
+    share = analysis.tail_share(df, ["config"], "ms", factor=1.25)
+    assert share.iloc[0]["tail_share"] == pytest.approx(0.2)     # 130 and 900 are above 125
+
+
 def test_amortisation_shows_setup_overhead_shrinking_with_session_length():
     table = analysis.amortisation(setup_ms={"classical": 150.0, "pqc": 250.0}, message_ms=50.0,
                                   messages=(1, 100))
@@ -57,8 +63,9 @@ def raw_dir(tmp_path):
                        for a, o in (("X25519", "keygen"), ("ML-KEM-768", "keygen"), ("ML-DSA-65", "sign"))
                        for r in range(4)],
         "sizes": [{"algorithm": "ML-KEM-768", "object": "public key", "bytes": 1184}],
-        "resources": [{"config": c, "rep": 0, "handshakes": n, "peak_rss_kb": 30000 + n, "cpu_ms": 100.0 + n}
-                      for c in configs for n in (0, 200)],
+        "resources": [{"config": c, "rep": r, "sessions": 500, "rss_baseline_kb": 30000, "rss_with_sessions_kb": 40000,
+                       "kb_per_session": 20.0 + i, "peak_rss_kb": 41000}
+                      for i, c in enumerate(configs) for r in range(2)],
         "attacks": [{"attack": "tamper_in_transit", "config": c, "title": "Measurement modified in transit",
                      "defence": "AES-256-GCM", "expected_defended": True, "defended": True, "evidence": "e"}
                     for c in configs],

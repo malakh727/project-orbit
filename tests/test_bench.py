@@ -61,7 +61,9 @@ def test_throughput_benchmark_reports_every_byte_delivered(pki_root):
     assert all(r["messages"] == 10 and r["delivered_bytes"] == 40960 and r["mbit_per_s"] > 0 for r in rows)
 
 
-def test_resource_probe_reports_memory_and_cpu_with_and_without_handshakes(pki_root):
-    rows = bench.measure_resources(CONFIGS, pki_root, handshakes=5, reps=1)
-    assert sorted((r["config"], r["handshakes"]) for r in rows) == sorted((c, n) for c in CONFIGS for n in (0, 5))
-    assert all(r["peak_rss_kb"] > 1000 and r["cpu_ms"] > 0 for r in rows)
+def test_resource_probe_reports_memory_held_per_open_session(pki_root):
+    rows = bench.measure_resources(CONFIGS, pki_root, sessions=50, reps=1)
+    assert sorted(r["config"] for r in rows) == sorted(CONFIGS)
+    assert all(r["sessions"] == 50 and r["peak_rss_kb"] > 1000 for r in rows)
+    # 50 open sessions (both endpoints each) must occupy memory that the idle process did not.
+    assert all(r["rss_with_sessions_kb"] > r["rss_baseline_kb"] and r["kb_per_session"] > 0 for r in rows)

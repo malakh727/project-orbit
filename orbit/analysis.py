@@ -53,6 +53,15 @@ def relative_to_classical(summary: pd.DataFrame, by: list[str]) -> pd.DataFrame:
     return merged.drop(columns="median_classical")
 
 
+def tail_share(df: pd.DataFrame, by: list[str], value: str, factor: float = 1.25) -> pd.DataFrame:
+    """Fraction of observations in each group that exceed `factor` times the group's median.
+    On a lossy link this is the share of attempts that were hit by a retransmission."""
+    numeric = df.assign(**{value: pd.to_numeric(df[value], errors="coerce")}).dropna(subset=[value])
+    median = numeric.groupby(by, sort=False)[value].transform("median")
+    slow = (numeric[value] > factor * median).rename("tail_share")
+    return pd.concat([numeric[by], slow], axis=1).groupby(by, sort=False)["tail_share"].mean().reset_index()
+
+
 def amortisation(setup_ms: dict[str, float], message_ms: float, messages: tuple[int, ...]) -> pd.DataFrame:
     """Extra total time (%) of a whole session versus classical, for sessions of different lengths.
 
@@ -211,11 +220,17 @@ def write_summary(data: dict[str, pd.DataFrame], environment: dict, path: Path) 
         s = relative_to_classical(summarise(compute, ["config"], column), [])
         parts += [f"{who} compute time per handshake (ms):", _md(_pretty(s[["config", *keep, "x_classical"]]), {"median": ".3f", "p25": ".3f", "p75": ".3f", "p95": ".3f"})]
 
-    setup = relative_to_classical(summarise(data["handshake_network"], ["profile", "config"], "session_ready_ms"), ["profile"])
+    network = data["handshake_network"]
+    setup = relative_to_classical(summarise(network, ["profile", "config"], "session_ready_ms"), ["profile"])
+    setup = setup.merge(tail_share(network, ["profile", "config"], "session_ready_ms"), on=["profile", "config"])
+    setup["slow (%)"] = 100 * setup["tail_share"]
     parts += ["## 2. Session set-up time over the emulated link",
               "Time from the first TCP SYN until the server has confirmed the device's identity (ms). "
-              "A new TCP connection and a full handshake every time; no session resumption.",
-              _md(_pretty(setup[["profile", "config", *keep, "delta", "x_classical"]]), {"median": ".1f", "p25": ".1f", "p75": ".1f", "p95": ".1f", "delta": "+.1f"})]
+              "A new TCP connection and a full handshake every time; no session resumption. "
+              "`slow (%)` is the share of set-ups that took more than 1.25 times the median, "
+              "which on the lossy link means at least one retransmission.",
+              _md(_pretty(setup[["profile", "config", *keep, "delta", "x_classical", "slow (%)"]]),
+                  {"median": ".1f", "p25": ".1f", "p75": ".1f", "p95": ".1f", "delta": "+.1f", "slow (%)": ".0f"})]
 
     latency = summarise(data["latency"], ["profile", "payload_bytes", "config"], "latency_ms")
     parts += ["## 3. Per-message latency inside an established session",
@@ -243,15 +258,14 @@ def write_summary(data: dict[str, pd.DataFrame], environment: dict, path: Path) 
               "Object sizes in bytes:", _md(data["sizes"])]
 
     resources = data["resources"]
-    busy, idle = resources[resources["handshakes"] > 0], resources[resources["handshakes"] == 0]
-    handshakes = int(busy["handshakes"].iloc[0])
+    per_config = resources.groupby("config")
     table = pd.DataFrame({"config": list(COLOR)})
-    table["peak memory, idle (MB)"] = table["config"].map(idle.groupby("config")["peak_rss_kb"].median() / 1024)
-    table[f"peak memory, {handshakes} handshakes (MB)"] = table["config"].map(busy.groupby("config")["peak_rss_kb"].median() / 1024)
-    table["CPU per handshake, both ends (ms)"] = table["config"].map(
-        (busy.groupby("config")["cpu_ms"].median() - idle.groupby("config")["cpu_ms"].median()) / handshakes)
-    parts += ["## 7. Process resources", "A fresh process running both endpoints in memory "
-              f"(n = {int(busy.groupby('config').size().iloc[0])} processes per configuration).", _md(_pretty(table))]
+    table["memory per open session, both ends (kB)"] = table["config"].map(per_config["kb_per_session"].median())
+    table["process peak memory (MB)"] = table["config"].map(per_config["peak_rss_kb"].median() / 1024)
+    parts += ["## 7. Memory held by open sessions",
+              f"A fresh process keeps {int(resources['sessions'].iloc[0])} sessions open in memory, device and server "
+              f"end each; the growth in resident memory is divided by the number of sessions "
+              f"(n = {int(per_config.size().iloc[0])} processes per configuration).", _md(_pretty(table), {"process peak memory (MB)": ".1f"})]
 
     attacks = data["attacks"].copy()
     attacks["outcome"] = attacks.apply(

@@ -67,3 +67,17 @@ def test_hybrid_key_share_adds_the_ml_kem_768_sizes_to_the_classical_handshake(p
                - ML_KEM_768_ENCAPSULATION_KEY_BYTES) <= 16
     assert abs((hybrid.server_to_client_bytes - classical.server_to_client_bytes)
                - ML_KEM_768_CIPHERTEXT_BYTES) <= 16
+
+
+def test_in_memory_handshake_hands_back_the_live_endpoints(cfg, pki_root):
+    client, server = handshake_in_memory(cfg, pki_root).endpoints
+    assert client.group().lower() == server.group().lower() == cfg.tls_group.lower()
+
+
+def test_in_memory_handshake_can_reuse_contexts_across_sessions(cfg, pki_root):
+    from orbit.channel import client_context, server_context
+    contexts = (client_context(cfg, pki_root), server_context(cfg, pki_root))
+    first = handshake_in_memory(cfg, pki_root, contexts=contexts)
+    second = handshake_in_memory(cfg, pki_root, contexts=contexts)
+    assert first.endpoints[0].context is second.endpoints[0].context is contexts[0]
+    assert second.client_to_server_bytes > 0

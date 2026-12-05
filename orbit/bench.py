@@ -184,26 +184,43 @@ def measure_throughput(configs: dict[str, CryptoConfig], pki_root: Path, profile
     return rows
 
 
-def measure_resources(configs: dict[str, CryptoConfig], pki_root: Path, handshakes: int, reps: int) -> list[dict]:
-    """Peak memory and CPU time of a fresh process that performs N in-memory handshakes (both endpoints),
-    and of the same process performing none, so the cost of the handshakes can be read off the difference."""
+def measure_resources(configs: dict[str, CryptoConfig], pki_root: Path, sessions: int, reps: int) -> list[dict]:
+    """Memory held by open sessions. A fresh process opens `sessions` in-memory sessions (device and
+    server end each) and keeps them all alive; the growth in resident memory divided by the number of
+    sessions is the per-session state, which is what limits how many instruments one server can hold."""
     rows = []
     for rep in range(reps):
         for name in configs:
-            for n in (0, handshakes):
-                out = subprocess.run([sys.executable, "-m", "orbit.bench", "--probe-resources", name,
-                                      str(Path(pki_root).resolve()), str(n)],
-                                     cwd=REPO_ROOT, check=True, capture_output=True, text=True).stdout
-                rows.append({"config": name, "rep": rep, "handshakes": n} | json.loads(out))
+            out = subprocess.run([sys.executable, "-m", "orbit.bench", "--probe-resources", name,
+                                  str(Path(pki_root).resolve()), str(sessions)],
+                                 cwd=REPO_ROOT, check=True, capture_output=True, text=True).stdout
+            rows.append({"config": name, "rep": rep, "sessions": sessions} | json.loads(out))
     return rows
 
 
-def _probe_resources(config_name: str, pki_root: str, handshakes: int) -> None:
+def _resident_kb() -> int:
+    for line in Path("/proc/self/status").read_text().splitlines():
+        if line.startswith("VmRSS:"):
+            return int(line.split()[1])
+    raise RuntimeError("VmRSS not found")
+
+
+def _probe_resources(config_name: str, pki_root: str, sessions: int) -> None:
+    import gc
+
+    from orbit.channel import client_context, server_context
+
     cfg = (CONFIGS | EXTRA_CONFIGS)[config_name]
-    for _ in range(handshakes):
-        handshake_in_memory(cfg, Path(pki_root))
-    usage = resource.getrusage(resource.RUSAGE_SELF)
-    print(json.dumps({"peak_rss_kb": usage.ru_maxrss, "cpu_ms": (usage.ru_utime + usage.ru_stime) * 1e3}))
+    contexts = (client_context(cfg, Path(pki_root)), server_context(cfg, Path(pki_root)))
+    handshake_in_memory(cfg, Path(pki_root), contexts=contexts)      # warm-up: one-off allocations happen here
+    gc.collect()
+    baseline = _resident_kb()
+    held = [handshake_in_memory(cfg, Path(pki_root), contexts=contexts).endpoints for _ in range(sessions)]
+    gc.collect()
+    with_sessions = _resident_kb()
+    print(json.dumps({"rss_baseline_kb": baseline, "rss_with_sessions_kb": with_sessions,
+                      "kb_per_session": (with_sessions - baseline) / len(held),
+                      "peak_rss_kb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss}))
 
 
 # ---- output --------------------------------------------------------------
@@ -236,7 +253,7 @@ class Plan:
     latency_messages: int = 20
     throughput_reps: dict = field(default_factory=lambda: {"lan": 20, "wan": 10, "lossy": 10})
     throughput_bytes: dict = field(default_factory=lambda: {"lan": 4 << 20, "wan": 2 << 20, "lossy": 1 << 19})
-    resource_handshakes: int = 200
+    resource_sessions: int = 500
     resource_reps: int = 5
 
 
@@ -244,7 +261,7 @@ QUICK = Plan(compute_reps=5, primitive_reps=5, handshake_reps={"lan": 3, "wan": 
              latency_sessions={"lan": 2, "wan": 1, "lossy": 1}, latency_messages=3,
              throughput_reps={"lan": 1, "wan": 1, "lossy": 1},
              throughput_bytes={"lan": 1 << 18, "wan": 1 << 17, "lossy": 1 << 17},
-             resource_handshakes=5, resource_reps=1)
+             resource_sessions=20, resource_reps=1)
 
 EXPERIMENTS = ("handshake_compute", "primitives", "resources", "attacks", "handshake_network", "latency", "throughput")
 
@@ -281,7 +298,7 @@ def main() -> int:
     run("primitives", lambda: primitives.measure_primitives(plan.primitive_reps))
     if "primitives" in args.only:
         write_csv(args.out / "sizes.csv", primitives.object_sizes() + primitives.certificate_sizes(args.pki))
-    run("resources", lambda: measure_resources(CONFIGS, args.pki, plan.resource_handshakes, plan.resource_reps))
+    run("resources", lambda: measure_resources(CONFIGS, args.pki, plan.resource_sessions, plan.resource_reps))
     run("attacks", lambda: [asdict(r) for r in attacks.run_all(args.pki)])
     # A profile takes part in an experiment only if the plan gives it a repetition count there.
     run("handshake_network", lambda: [row for p in profiles if p.name in plan.handshake_reps

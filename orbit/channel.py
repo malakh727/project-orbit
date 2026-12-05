@@ -51,18 +51,23 @@ class HandshakeTrace:
     client_cpu_ms: float = 0.0
     server_cpu_ms: float = 0.0
     flights: list[tuple[str, int]] = field(default_factory=list)  # (sender, bytes) in order
+    endpoints: tuple | None = field(default=None, repr=False)     # the live (device, server) TLS objects
 
 
-def handshake_in_memory(cfg: CryptoConfig, pki_root: Path, identity: str = "detector-01") -> HandshakeTrace:
+def handshake_in_memory(cfg: CryptoConfig, pki_root: Path, identity: str = "detector-01",
+                        contexts: tuple[ssl.SSLContext, ssl.SSLContext] | None = None) -> HandshakeTrace:
     """Drive a client and a server against each other through memory buffers.
 
     This isolates what the cryptography itself costs: the bytes each side must
     transmit and the CPU time each side spends, with no socket or network in the way.
+    Pass `contexts` (device, server) to reuse them across sessions, as a long-running
+    endpoint would; by default fresh ones are built.
     """
+    client_ctx, server_ctx = contexts or (client_context(cfg, pki_root, identity), server_context(cfg, pki_root))
     c_in, c_out, s_in, s_out = ssl.MemoryBIO(), ssl.MemoryBIO(), ssl.MemoryBIO(), ssl.MemoryBIO()
-    client = client_context(cfg, pki_root, identity).wrap_bio(c_in, c_out, server_hostname=SERVER_NAME)
-    server = server_context(cfg, pki_root).wrap_bio(s_in, s_out, server_side=True)
-    trace = HandshakeTrace()
+    client = client_ctx.wrap_bio(c_in, c_out, server_hostname=SERVER_NAME)
+    server = server_ctx.wrap_bio(s_in, s_out, server_side=True)
+    trace = HandshakeTrace(endpoints=(client, server))
     done = {"client": False, "server": False}
     spent_ns = {"client": 0, "server": 0}
 
