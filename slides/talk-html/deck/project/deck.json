@@ -1,0 +1,31 @@
+{
+ "v": 5,
+ "lists": "css",
+ "format": {
+  "v": 1,
+  "shared": [
+   "project/deck.css"
+  ]
+ },
+ "title": "Project ORBIT talk: post-quantum and hybrid TLS 1.3 for scientific data acquisition",
+ "cover": "cover",
+ "order": [
+  "cover",
+  "threat",
+  "questions",
+  "system",
+  "configs",
+  "bytes",
+  "roundtrips",
+  "window",
+  "after",
+  "scale",
+  "attacks",
+  "demo",
+  "limits",
+  "recap"
+ ],
+ "sections": {},
+ "faces": {},
+ "designSystems": []
+}

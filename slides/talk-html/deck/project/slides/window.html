@@ -1,0 +1,22 @@
+<section id="window" data-transition="fade">
+<p class="eyebrow">Why?</p>
+<h2>TCP sends 10 packets, then waits</h2>
+<p class="lbl body28 muted" style="left:128px;top:262px;width:1664px;text-align:left;">The server’s post-quantum proof: 15,899 bytes = 12 packets</p>
+<div class="pkt popin" style="left:128px;top:320px;--i:0;">1</div>
+<div class="pkt popin" style="left:228px;top:320px;--i:1;">2</div>
+<div class="pkt popin" style="left:328px;top:320px;--i:2;">3</div>
+<div class="pkt popin" style="left:428px;top:320px;--i:3;">4</div>
+<div class="pkt popin" style="left:528px;top:320px;--i:4;">5</div>
+<div class="pkt popin" style="left:628px;top:320px;--i:5;">6</div>
+<div class="pkt popin" style="left:728px;top:320px;--i:6;">7</div>
+<div class="pkt popin" style="left:828px;top:320px;--i:7;">8</div>
+<div class="pkt popin" style="left:928px;top:320px;--i:8;">9</div>
+<div class="pkt popin" style="left:1028px;top:320px;--i:9;">10</div>
+<div class="pkt late fragment f-pop" data-fragment-index="2" style="left:1128px;top:320px;animation-delay:0.0s;">11</div>
+<div class="pkt late fragment f-pop" data-fragment-index="2" style="left:1228px;top:320px;animation-delay:0.2s;">12</div>
+<p class="lbl body28 c-eve fragment f-fade" data-fragment-index="1" style="left:128px;top:418px;width:1664px;text-align:left;">… then it waits one full round trip for an acknowledgement, and only then sends packets 11 and 12</p>
+<div class="card cardpad7 lbl fragment f-rise" data-fragment-index="3" style="left:128px;top:476px;width:1664px;"><p class="body30">The device’s proof is 14,389 bytes = 11 packets: <b>the same happens in the other direction.</b> Mutual authentication pays twice.</p></div>
+<div class="card lbl excard fragment f-rise" data-fragment-index="4" style="left:128px;top:606px;width:1664px;"><p class="math30">set-up time ≈ (3 + x<sub>server</sub> + x<sub>device</sub>) × round trip + compute</p><p class="body28">x = 1 when that side’s proof needs more than 10 packets &#160;→&#160; 3 + 1 + 1 = 5 round trips</p></div>
+<div class="lbl quiz fragment f-rise" data-fragment-index="5" style="left:128px;top:776px;width:1664px;"><h3 class="h36">The fix</h3><p class="body30">Raise TCP’s initial window to 30 packets: each proof leaves in one burst. <b>257 ms → 161 ms.</b></p></div>
+<aside>Why? TCP may send only ten packets before it gets an acknowledgement. The server's post-quantum proof needs twelve. Ten leave at once. [click] Then it waits one full round trip. [click] Only then the last two leave. This is from the packet capture, not a guess. [click] The device's proof needs eleven packets, so the same happens in the other direction. Mutual authentication pays twice. [click] A small model predicts it: three round trips, plus one for each side whose proof does not fit. [click] And the fix: raise TCP's initial window to thirty packets. 257 milliseconds becomes 161.</aside>
+</section>

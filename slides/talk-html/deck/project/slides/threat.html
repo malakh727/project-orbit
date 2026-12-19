@@ -1,0 +1,12 @@
+<section id="threat" data-transition="fade">
+<p class="eyebrow">The problem</p>
+<h2>Record now, decrypt later</h2>
+<div class="lbl" style="left:128px;top:290px;width:1664px;display:flex;gap:32px">
+<div class="card cardpad7 fragment f-rise" data-fragment-index="1" style="flex:1;"><h3 class="h36 c-alice">Today</h3><p class="body28">An attacker stores the encrypted traffic. It cannot read it yet.</p></div>
+<div class="card cardpad7 fragment f-rise" data-fragment-index="2" style="flex:1;"><h3 class="h36 c-eve">Some years later</h3><p class="body28">A large quantum computer runs Shor’s algorithm. X25519 and ECDSA fall.</p></div>
+<div class="card cardpad7 fragment f-rise" data-fragment-index="3" style="flex:1;"><h3 class="h36 c-bob">Result</h3><p class="body28">Everything recorded today is read. Data that must stay secret for years is at risk now.</p></div>
+</div>
+<p class="lbl body32 fragment f-rise" data-fragment-index="4" style="left:128px;top:610px;width:1664px;text-align:left;">The answer exists: NIST standards <b>ML-KEM</b> (FIPS 203) and <b>ML-DSA</b> (FIPS 204), shipped in OpenSSL 3.5.</p>
+<div class="lbl warn fragment f-rise" data-fragment-index="4" style="left:128px;top:700px;width:1664px;animation-delay:0.4s;">But an ML-DSA signature is <b>3,309 bytes</b> against 72 for ECDSA. On an instrument link <b>both machines</b> must prove who they are, so the cost is paid twice.</div>
+<aside>Why care now, when no such computer exists? [click] Because an attacker can record encrypted traffic today. [click] Some years later, a quantum computer runs Shor's algorithm and breaks today's key exchange and signatures. [click] Then everything that was recorded is read. Instrument data can stay valuable for years, so it is at risk today. [click] The answer exists: NIST standardised ML-KEM and ML-DSA in 2024, and OpenSSL 3.5 ships them. But the new signatures are big, and on an instrument link both machines must prove who they are, so the cost is paid twice.</aside>
+</section>
