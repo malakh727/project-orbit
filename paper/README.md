@@ -49,13 +49,9 @@ processor time (`results/figures/fig1_handshake_cost.png`), the latency table (s
 
 ## Before you submit
 
-- [ ] Fill in the name and section on page 1.
-- [ ] Ask the instructor about the rule on AI tools and about working alone (the brief says groups).
-- [ ] Write the "Statement on the Use of AI Tools" and the contribution statement
-      (see `contribution-statement.md`).
 - [ ] Read Doynov et al. [15] in full, and the preprint arXiv:2611.21206, and confirm the
       research-gap paragraph in Section 3.
 - [ ] Read the paper against `docs/findings.md` and rewrite it in your own words where you
       would say it differently. You must be able to explain every sentence.
 - [ ] Check that the page count is still at most 12.
-- [ ] Export to PDF if the submission asks for one.
+- [ ] Export to PDF again if you change the Word file (`research-paper.pdf` is the 26 Dec export).

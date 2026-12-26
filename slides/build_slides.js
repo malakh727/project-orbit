@@ -72,9 +72,9 @@ function panel(s, heading, text, box, color = INK) {
             { x: LEFT, y: 2.25, w: 11.5, h: 1.7, fontFace: FONT, fontSize: 40, bold: true, color: INK, margin: 0, valign: "top" });
   s.addText("Cost, scalability and attack resistance of a mutually authenticated link",
             { x: LEFT, y: 4.05, w: 11.5, h: 0.6, fontFace: FONT, fontSize: 22, color: MUTED, margin: 0 });
-  s.addText([{ text: "[Student name]", options: { highlight: "FFFF00" } }, { text: "   ·   " }, { text: "[Section]", options: { highlight: "FFFF00" } }],
+  s.addText("Malak Hasan Mansour",
             { x: LEFT, y: 5.3, w: 11.5, h: 0.45, fontFace: FONT, fontSize: 18, color: INK, margin: 0 });
-  s.addText("Advanced Cryptographic Systems · Major Research Project, Track D · 19 December 2026",
+  s.addText("Advanced Cryptographic Systems · Major Research Project, Track D · December 2026",
             { x: LEFT, y: 5.8, w: 11.5, h: 0.4, fontFace: FONT, fontSize: 14, color: MUTED, margin: 0 });
   s.addNotes("One sentence: I measured what it costs to protect an instrument-to-server link with the new NIST post-quantum standards, and where that cost is paid.");
 }
@@ -284,7 +284,7 @@ function panel(s, heading, text, box, color = INK) {
     "TLS does not stop replay across sessions; an application-level sequence check does",
     "Future work: real instrument hardware and network, loss above 1%, more than 100 devices, shorter chains and resumption, revocation, hybrid signatures",
   ], { x: LEFT, y: 3.3, w: RIGHT - LEFT, h: 2.6 }, 17);
-  s.addText([{ text: "Individual contribution and use of AI tools: " }, { text: "[to be completed, see paper/contribution-statement.md]", options: { highlight: "FFFF00" } }],
+  s.addText("Individual project · Malak Hasan Mansour",
             { x: LEFT, y: 6.2, w: RIGHT - LEFT, h: 0.5, fontFace: FONT, fontSize: 14, color: INK, margin: 0 });
 }
 

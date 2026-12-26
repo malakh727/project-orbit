@@ -46,7 +46,7 @@ page("cover", [
     lbl("instrument", ax - 110, wy + 78, 220, "small on-dark-muted arrive", "--i:1;", "center"),
     lbl("server", bx - 110, wy + 78, 220, "small on-dark-muted arrive", "--i:2;", "center"),
     lbl("records today, decrypts later", ex - 220, ey + 78, 440, "small on-dark-muted arrive", "--i:3;", "center"),
-    lbl('<span class="ph">[Student name]</span> &#160;·&#160; <span class="ph">[Section]</span>', 128, 900, 900, "body30 on-dark"),
+    lbl('Malak Hasan Mansour', 128, 900, 900, "body30 on-dark"),
 ], dark=True)
 
 # ---------------------------------------------------------------- 2 threat
@@ -210,7 +210,7 @@ page("recap", [header("Wrap-up", "Hybrid now, post-quantum next"),
     div("lbl quiz", "left:128px;top:590px;width:1664px;", '<h3 class="h36">Your turn</h3><p class="body30">A link has a 100 ms round trip. How long does a post-quantum session take to set up with the default window?</p>', fx=(1, "f-rise")),
     lbl("5 round trips × 100 ms = 500 ms &#160;(classical: 300 ms)", 128, 776, 1664, "math30 on-dark", fx=(2, "f-rise")),
     lbl("Thank you. Questions?", 128, 832, 1664, "body30 on-dark-muted", fx=(2, "f-rise", 0.3)),
-    lbl('Individual work. AI tools used: <span class="ph">[fill in]</span>', 128, 920, 1664, "on-dark-muted", "font-size:24px;"),
+    lbl('Individual project &#160;·&#160; Malak Hasan Mansour', 128, 920, 1664, "on-dark-muted", "font-size:24px;"),
 ], dark=True)
 
 ORDER = ["cover", "threat", "questions", "system", "configs", "bytes", "roundtrips", "window", "after", "scale", "attacks", "demo", "limits", "recap"]

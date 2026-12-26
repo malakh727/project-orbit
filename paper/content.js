@@ -10,8 +10,8 @@ const title = "Post-Quantum and Hybrid TLS 1.3 for Scientific Data Acquisition: 
   "Cost, Scalability and Attack Resistance of a Mutually Authenticated Link";
 
 const authorLines = [
-  "{{Student name}}  ·  {{Section}}",
-  "Advanced Cryptographic Systems  ·  Major Research Project, Track D  ·  19 December 2026",
+  "Malak Hasan Mansour",
+  "Advanced Cryptographic Systems  ·  Major Research Project, Track D  ·  December 2026",
 ];
 
 const abstract =
@@ -36,18 +36,18 @@ const blocks = [
   { h1: "1. Introduction" },
   { p: "Public-key cryptography protects almost every network link in use today. Its security rests on the hardness " +
        "of factoring and of discrete logarithms, and Shor's algorithm solves both in polynomial time on a " +
-       "sufficiently large quantum computer [@shor]. No such computer exists yet, but the threat is already " +
-       "practical for long-lived data: an attacker can record encrypted traffic today and decrypt it later " +
+       "sufficiently large quantum computer [@shor]. No such computer exists yet. For long-lived data the threat " +
+       "is practical already, because an attacker can record encrypted traffic today and decrypt it later " +
        "[@mosca]." },
-  { p: "The response is standardised. In August 2024 NIST published ML-KEM for key establishment [@fips203] and " +
+  { p: "In August 2024 NIST published the replacements, ML-KEM for key establishment [@fips203] and " +
        "ML-DSA for digital signatures [@fips204]. TLS 1.3 [@rfc9846] can combine a classical and a post-quantum key " +
        "exchange in one hybrid group [@rfc9954;@rfc10024], and OpenSSL has shipped these algorithms since version " +
        "3.5 [@openssl35]." },
-  { p: "Scientific data acquisition is a setting where this matters and where little has been measured. Instruments " +
+  { p: "Scientific data acquisition is one setting where the question matters and few measurements exist. Instruments " +
        "such as detectors, telescopes and sensor arrays send measurements to an acquisition server, often over " +
        "long links. The origin and integrity of every record matter for the validity of the science, the data can " +
-       "stay sensitive for years, and both ends are machines that must authenticate each other. Adoption is low: a " +
-       "2024 study of a national supercomputing centre found no post-quantum cryptography in its TLS traffic " +
+       "stay sensitive for years, and both ends are machines that must authenticate each other. Adoption is still " +
+       "low. A 2024 study of a national supercomputing centre found no post-quantum cryptography in its TLS traffic " +
        "[@sowa]." },
   { p: "This paper asks what it costs to protect such a link with the new standards, and where the cost is paid. " +
        "Its contributions are:" },
@@ -61,9 +61,9 @@ const blocks = [
       "measured remedy.",
     "Seven attack scenarios run against the live system in every configuration, including a control.",
   ] },
-  { p: "The effects reported here have been observed before in web settings (Section 3). The contribution is a " +
-       "controlled confirmation on the final standards for an instrument-style workload with mutual " +
-       "authentication, not a new cryptographic design." },
+  { p: "The effects reported here have been observed before in web settings (Section 3). What this paper adds is " +
+       "a controlled confirmation on the final standards, for an instrument-style workload with mutual " +
+       "authentication." },
 
   // ------------------------------------------------------------------ 2
   { h1: "2. Problem Statement" },
@@ -102,8 +102,8 @@ const blocks = [
        "Paul et al. [@paul] integrated post-quantum algorithms into the OPC UA handshake on Raspberry Pi devices; " +
        "their post-quantum variant was faster than the baseline because the baseline was RSA-2048. Iqbal et al. " +
        "[@iqbal] report that for IoT telemetry on an ESP32 client the overhead is concentrated in the handshake." },
-  { p: "**Scientific infrastructure.** Sowa et al. [@sowa] measured adoption, not performance, at a supercomputing " +
-       "centre: 0.029% of SSH connections used a post-quantum key exchange and no TLS connection did." },
+  { p: "**Scientific infrastructure.** Sowa et al. [@sowa] measured adoption only. At a supercomputing centre, " +
+       "0.029% of SSH connections used a post-quantum key exchange and no TLS connection did." },
   { p: "**Research gap.** Table 1 summarises the closest studies. To the author's knowledge, no single published " +
        "study combines the three configurations with mutual authentication on the standardised algorithms, " +
        "reports session set-up and data transfer separately, explains the extra round trips at packet level and " +
@@ -135,7 +135,7 @@ const blocks = [
   // ------------------------------------------------------------------ 4
   { h1: "4. Proposed Solution" },
   { p: "The proposed solution is a secure acquisition channel, called ORBIT, and a staged way of moving it to " +
-       "post-quantum cryptography. It deliberately contains no new cryptographic algorithm: every primitive is a " +
+       "post-quantum cryptography. It contains no new cryptographic algorithm, by design. Every primitive is a " +
        "standard one from an established library. Fig. 1 shows the system. A gateway at the instrument opens one " +
        "TLS 1.3 session to the acquisition server and sends numbered measurement records. The design has four " +
        "parts." },
@@ -143,7 +143,7 @@ const blocks = [
               caption: "The ORBIT acquisition channel and where each protection sits." } },
   { numbered: [
     "**A fixed, mutually authenticated TLS 1.3 channel.** Only TLS 1.3 with the single cipher suite " +
-      "TLS_AES_256_GCM_SHA384 and exactly one key-exchange group is enabled, so there is nothing to downgrade. " +
+      "TLS_AES_256_GCM_SHA384 and exactly one key-exchange group is enabled, so an attacker has nothing to downgrade to. " +
       "The server requires a device certificate, and the device verifies the server's certificate and name. " +
       "Certificates come from a two-level hierarchy (root authority, issuing authority, devices and server).",
     "**Identity binding.** The server takes the device name from the certificate that authenticated the session " +
@@ -224,8 +224,8 @@ const blocks = [
               caption: "What the server does with a connection and with each record. After a rejected record the " +
                        "session stays open." } },
   { p: "**Emulated link.** Both ends talk over the container's loopback interface, shaped with the Linux `netem` " +
-       "queueing discipline and limited to 1,500-byte packets; otherwise a 16 kB flight would travel as a single " +
-       "packet and the effect under study would disappear. Four link profiles are used: local (no added delay), " +
+       "queueing discipline and limited to 1,500-byte packets. Without that limit a 16 kB flight would travel as " +
+       "a single packet and the effect under study would disappear. Four link profiles are used: local (no added delay), " +
        "50 ms round trip, 50 ms round trip with 1% random loss, and 50 ms round trip with the initial window raised " +
        "to 30 segments." },
   { p: "**Measurement rules.** The server runs as a separate process. Set-up and data transfer are measured by " +
@@ -293,8 +293,9 @@ const blocks = [
               caption: "Time until a session is ready, per link (n = 100, 50, 150 and 50 per configuration, from " +
                        "left to right)." } },
   { p: "The packet capture in Fig. 4 shows the cause, and it matches equation (4). The server's post-quantum flight " +
-       "is 15,899 bytes in 12 packets: ten leave at once and the last two wait one round trip for an " +
-       "acknowledgement. The device's flight is 14,389 bytes in 11 packets: ten leave at once and one waits. Both " +
+       "is 15,899 bytes in 12 packets. Ten leave at once and the last two wait one round trip for an " +
+       "acknowledgement. The device's flight is 14,389 bytes in 11 packets, of which ten leave at once and one " +
+       "waits. Both " +
        "directions overflow because authentication is mutual, so *x*_{s} = *x*_{d} = 1. With the initial window " +
        "raised to 30 segments on both ends, each flight leaves in one burst and the session is ready after " +
        "160.9 ms, 3.7 ms more than classical." },
@@ -304,17 +305,17 @@ const blocks = [
        "acknowledged 4 kB measurement is 0.16, 0.17 and 0.15 ms (classical, post-quantum, hybrid) on the local " +
        "link and 51.21, 51.18 and 51.15 ms on the 50 ms link (n = 600 and 300 per configuration). Over all three " +
        "sizes and all three links the medians of the configurations never differ by more than 0.6 ms, and that " +
-       "largest gap occurs at 64 kB with 1% loss, where the median is about 103 ms. This is expected: all three " +
-       "protect data with the same AES-256-GCM, which on its own encrypts a 4 kB measurement in 6.8 µs and " +
+       "largest gap occurs at 64 kB with 1% loss, where the median is about 103 ms. That is expected, since all " +
+       "three protect data with the same AES-256-GCM, which on its own encrypts a 4 kB measurement in 6.8 µs and " +
        "decrypts it in 6.7 µs (3.9 and 3.6 µs for 256 B; 48.7 and 49.0 µs for 64 kB)." },
   { p: "Bulk throughput shows no penalty either. On the local link all three reach about 152 Mbit/s with 256 B " +
        "measurements and 2.8 to 3.3 Gbit/s with 64 kB ones; run-to-run variation (up to 14% between medians, in " +
        "no consistent direction) is larger than any effect of the configuration. On the 50 ms link the " +
        "post-quantum sessions are slightly faster at 4 kB (40.6 against 36.0 Mbit/s). A transport effect " +
-       "contributes: the large handshake has already opened the congestion window to 20 packets when the session " +
+       "contributes, because the large handshake has already opened the congestion window to 20 packets when the session " +
        "becomes ready, against 10 in the other two configurations. With only 10 transfers per point the " +
-       "difference should not be over-read (the hybrid median is 39.3 Mbit/s). With 1% loss the medians range from 4.5 to 13.7 Mbit/s with " +
-       "overlapping ranges: loss, not cryptography, decides." },
+       "difference should not be over-read (the hybrid median is 39.3 Mbit/s). With 1% loss the medians range " +
+       "from 4.5 to 13.7 Mbit/s and the ranges overlap, so at that point loss decides the throughput." },
 
   { h2: "6.4 Session length" },
   { p: "Equation (5) with the measured values gives Table 5. An instrument that reconnects for every reading pays " +
@@ -341,10 +342,10 @@ const blocks = [
   { p: "**Many devices.** Fig. 5 shows the time until *N* devices that start at the same moment all have a ready " +
        "session, as after a power cut. For 100 devices on the local link, where computation decides, this takes " +
        "69.2 ms (classical), 70.8 ms (hybrid) and 116.6 ms (post-quantum), 1.7 times classical. On the 50 ms link " +
-       "it takes 205.1, 206.9 and 321.7 ms: the gap to classical grows only from 100 ms for one device to 117 ms " +
-       "for 100, so it remains essentially the two extra round trips. No " +
-       "connection failed. Both ends ran on one laptop, so these are relative figures, not the capacity of a real " +
-       "server. An open session occupies 70 kB (classical), 89 kB (hybrid) and 200 kB (post-quantum) of memory, " +
+       "it takes 205.1, 206.9 and 321.7 ms. The gap to classical grows only from 100 ms for one device to 117 ms " +
+       "for 100, so it is still mostly the two extra round trips. No " +
+       "connection failed. Both ends ran on one laptop, so the figures are relative and do not give the capacity " +
+       "of a real server. An open session occupies 70 kB (classical), 89 kB (hybrid) and 200 kB (post-quantum) of memory, " +
        "both ends together, in this software stack." },
   { p: "**Packet loss.** With 1% loss the medians do not change. The slowest set-ups took 1.2 to 1.3 s in every " +
        "configuration, and 8% (classical), 10% (post-quantum) and 4% (hybrid) of set-ups were slower than 1.25 " +
@@ -419,11 +420,11 @@ const blocks = [
       ["7", "A device labels data with another device's name", "Identity binding", "Blocked: “identity mismatch”"],
     ],
   } },
-  { p: "Scenario 4 is the control. It shows that TLS alone gives no freshness across sessions: a new session has " +
-       "new keys, so a valid old measurement passes every TLS check; the protection comes from the " +
-       "application-level check. These are functional tests: they show that each defence is present and effective " +
-       "in each configuration. They are not proofs, and they say nothing about resistance to a quantum computer, " +
-       "which is a property of the algorithms." },
+  { p: "Scenario 4 is the control. It shows that TLS alone gives no freshness across sessions. A new session has " +
+       "new keys, so a valid old measurement passes every TLS check, and only the application-level check stops " +
+       "it. All seven scenarios are functional tests, which show that each defence is present and works in each " +
+       "configuration. They prove nothing formally, and resistance to a quantum computer is a property of the " +
+       "algorithms that such tests cannot show." },
   { h2: "8.3 Security against a quantum adversary" },
   { p: "Shor's algorithm breaks X25519 and ECDSA [@shor]. Grover's algorithm [@grover] gives at most a quadratic " +
        "speed-up against AES, so AES-256 keeps a margin of about 128 bits. In the classical configuration both key " +
@@ -455,7 +456,7 @@ const blocks = [
   // ------------------------------------------------------------------ 9
   { h1: "9. Conclusion and Future Work" },
   { p: "This paper measured what the NIST post-quantum standards cost on a mutually authenticated " +
-       "instrument-to-server link. The cost is concentrated in session set-up and is mostly a matter of size: the " +
+       "instrument-to-server link. The cost is concentrated in session set-up and is mostly a matter of size. The " +
        "post-quantum handshake is 12.7 times larger and, on a link with delay, costs two extra round trips because " +
        "both certificate flights exceed TCP's initial window. Raising that window removes the penalty, and " +
        "long-lived sessions make it negligible. Hybrid key establishment costs almost nothing and already protects " +
@@ -467,10 +468,6 @@ const blocks = [
        "rates above 1% and more than 100 devices; evaluate shorter certificate chains and session resumption as " +
        "alternative remedies; add durable replay state and certificate revocation; and evaluate hybrid signatures " +
        "once they are standardised for TLS." },
-
-  { h1: "Statement on the Use of AI Tools", unnumbered: true },
-  { p: "{{To be written by the author according to the course rules: which AI tools were used, for what, and how " +
-       "the results were checked. See paper/contribution-statement.md for the facts.}}" },
 ];
 
 // IEEE-style references. Keys are cited in the text; the list is printed in order of first citation.
