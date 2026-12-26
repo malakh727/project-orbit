@@ -54,7 +54,7 @@ Requires Docker. Everything runs inside one container.
 | `results/raw/` | One CSV row per observation, plus `environment.json` |
 | `results/figures/`, `results/processed/summary.md` | Generated from `results/raw/` |
 | `paper/` | The research paper (`research-paper.pdf`), its diagrams, the script that builds it and the contribution statement |
-| `slides/` | The presentation (16 slides, PowerPoint), the live demo script, and `talk-html/`: the source of the animated HTML talk (19 slides, with drawings and charts) |
+| `slides/` | The presentation (19 slides, PowerPoint, built from the HTML talk), the live demo script, and `talk-html/`: the source of the animated HTML talk (19 slides, with drawings and charts) |
 
 ## Reproducing the results
 

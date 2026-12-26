@@ -344,7 +344,7 @@ page("demo", [header("Live demo", "Watch it run"),
     lbl("1 · the key exchange and the signature of each side", 1180, 372, 612, "body30 on-dark arrive", "--i:3;"),
     lbl("2 · five measurements, each accepted", 1180, 482, 612, "body30 on-dark arrive", "--i:4;"),
     lbl("3 · six attacks blocked, the control succeeds", 1180, 552, 612, "body30 on-dark arrive", "--i:5;"),
-    lbl("199 automated tests · everything in one Docker container", 128, 880, 1664, "body28 on-dark-muted"),
+    lbl("209 automated tests · everything in one Docker container", 128, 880, 1664, "body28 on-dark-muted"),
 ], dark=True)
 
 # ---------------------------------------------------------------- 13 limits

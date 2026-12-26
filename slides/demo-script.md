@@ -1,21 +1,22 @@
 # Presentation and live demo script
 
-Slides: `slides/project-orbit-slides.pptx` (16 slides, speaker notes on each).
-Rebuild after editing `build_slides.js`: `cd slides && npm install && node build_slides.js`.
-Rebuilding overwrites the file, so edit either the script or the PowerPoint file, not both.
+Slides: `slides/project-orbit-slides.pptx` (19 slides). It is the HTML talk as a PowerPoint file:
+the same slides, the same click steps, and the script in the speaker notes.
+The slides are pictures of the talk, so change the talk (`slides/talk-html/`) and rebuild; the
+steps are in `slides/talk-html/README.md`.
 
 ## Timing (target 13 minutes, limit 15)
 
 | Slides | Topic | Minutes |
 | --- | --- | --- |
-| 1–4 | Title, motivation, questions, related work | 2.5 |
-| 5–7 | Solution, configurations, method | 2.5 |
-| 8–12 | Results | 4 |
-| 13 | Attacks | 1 |
-| 14 | **Live demo** | 2 |
-| 15–16 | Limits, conclusion | 1 |
+| 1–3 | Title, the problem, the questions | 1.5 |
+| 4–7 | The two jobs of a handshake, the channel, the configurations, hybrid | 2.5 |
+| 8–14 | Results: sizes, bytes, round trips, the window, the remedy, after set-up, many devices | 4.5 |
+| 15–16 | Attacks, the replay | 1.5 |
+| 17 | **Live demo** | 2 |
+| 18–19 | Limits, wrap-up | 1 |
 
-If you are short of time, skip slide 12 and run the demo for `pqc` only.
+If you are short of time, skip slide 14 and run the demo for `pqc` only.
 
 ## Before the session (10 minutes earlier)
 
@@ -27,7 +28,7 @@ If you are short of time, skip slide 12 and run the demo for `pqc` only.
    ./run.sh demo hybrid    # one dry run, so the image and certificates are ready
    clear
    ```
-3. Keep the slides on slide 14 in a second window.
+3. Keep the slides on slide 17 in a second window.
 
 No network is needed: everything runs inside the container on this laptop.
 
@@ -58,7 +59,7 @@ Say: "Seven attacks run against the live server right now."
 Say: "The proposed first stage: key exchange X25519MLKEM768, certificates still ECDSA.
 Recorded traffic is protected, and the cost is almost nothing."
 
-**Optional.** `./run.sh test` shows 199 automated tests passing in about 15 seconds.
+**Optional.** `./run.sh test` shows 209 automated tests passing in about 15 seconds.
 
 ## What the output looks like (use this if Docker fails)
 
@@ -102,6 +103,7 @@ Answers are in `docs/defence-guide.md`. The three most likely:
    Key exchange is different: recorded traffic can be decrypted later. So key exchange
    is urgent and authentication is stage 2.
 2. **Why five round trips?** TCP may send 10 packets before the first acknowledgement.
-   The post-quantum certificate flight needs 11 or 12, in both directions (slide 10).
+   The post-quantum certificate flight needs 11 or 12, in both directions (slide 11).
 3. **What is new here?** Not the algorithms. The application (instrument links with
-   mutual authentication on the final standards) and the traced and removed penalty.
+   mutual authentication on the final standards), and the penalty traced to its cause and cut
+   to under 4 ms on the tested link.
