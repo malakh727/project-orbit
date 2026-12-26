@@ -175,3 +175,26 @@ section.gold .eyebrow { color: #1C2138; }
 .imgcard { border-radius: 16px; border: 2px solid #E3DCCB; background: #fff; }
 .grid2 { display: flex; flex-wrap: wrap; gap: 32px; }
 .grid2 > .card { width: 816px; }
+
+/* ---- sketch drawings and charts ---- */
+.sk { overflow: visible; }
+.skt { font-family: 'Patrick Hand', 'Fredoka', Verdana, sans-serif; }
+@keyframes draw { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes wipeU { from { opacity: 0; clip-path: inset(100% 0 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.sk-in path.sd { animation: draw 1.4s ease both; animation-delay: calc(var(--i, 0) * 160ms); }
+.sk-in .skt, .sk-in .skf { animation: fade 0.5s ease both; animation-delay: calc(var(--i, 0) * 160ms + 150ms); }
+.fragment.visible.f-draw path.sd { animation: draw 1.4s ease both; animation-delay: var(--d, 0s); }
+.fragment.visible.f-draw .skt, .fragment.visible.f-draw .skf { animation: fade 0.5s ease both; animation-delay: calc(var(--d, 0s) + 0.15s); }
+.fragment.visible.f-wipeU { animation: wipeU 0.8s ease both; }
+.axt { font-family: 'Nunito Sans', Arial, sans-serif; font-size: 22px; font-weight: 400; fill: #4A4F63; }
+.pt { font-family: 'Fredoka', Verdana, sans-serif; font-size: 30px; font-weight: 600; fill: #1C2138; }
+.el { font-family: 'Nunito Sans', Arial, sans-serif; font-size: 24px; fill: #1C2138; }
+.vbar { position: absolute; border-radius: 6px 6px 0 0; }
+.grow { animation: wipeU 0.8s ease both; }
+.hatch { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.45) 0 5px, transparent 5px 13px); }
+.vval { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 22px; font-weight: 700; }
+.glabel { font-size: 26px; font-weight: 700; }
+.gridl { position: absolute; height: 0; border-top: 2px solid #E3DCCB; }
+.gridl.base { border-top-color: #8D8A80; }
+.bigfix { font-family: 'Fredoka', Verdana, sans-serif; font-size: 50px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.cring { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 4px solid; margin-right: 12px; vertical-align: middle; }
