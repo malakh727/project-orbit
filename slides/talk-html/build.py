@@ -250,7 +250,7 @@ page("fix", [header("The remedy", "Set-up time on four links"),
     grid, vgroup(0), vgroup(1), vgroup(2), vgroup(3, fx=1),
     div("card cardpad7 lbl", "left:1440px;top:372px;width:352px;", '<h3 class="h32">Initial window 30</h3><p class="bigfix">257 → 161 ms</p>'
         '<p class="body28">Post-quantum is back within 4 ms of classical.</p>', fx=(1, "f-rise", 0.6)),
-    lbl("The cryptography did not change. <b>One TCP setting removes the penalty.</b>", 128, 880, 1664, "body34", fx=(2, "f-rise")),
+    lbl("The cryptography did not change. <b>One TCP setting cuts the penalty to under 4 ms.</b>", 128, 880, 1664, "body34", fx=(2, "f-rise")),
 ])
 
 # ---------------------------------------------------------------- 9 after set-up
@@ -351,7 +351,7 @@ page("demo", [header("Live demo", "Watch it run"),
 lim = [("Hybrid stage", "Authentication is still classical. It must be replaced before quantum computers arrive."),
        ("Evidence", "One laptop, emulated link. Byte and round-trip counts carry over; absolute times do not."),
        ("Packet loss", "With 1% loss the result is inconclusive: 8%, 10% and 4% slow set-ups, ±4 points."),
-       ("Novelty", "The effects were known from web studies. This confirms them for instrument links and removes the penalty.")]
+       ("Novelty", "The effects were known from web studies. This confirms them for instrument links and cuts the penalty to under 4 ms on the tested link.")]
 page("limits", [header("Being honest", "What this does not show"),
     '<div class="lbl grid2" style="left:128px;top:290px;width:1664px">' + "".join(card(t, b, cls="card cardpad7 arrive", style=f"--i:{i+1};", tcls="h36") for i, (t, b) in enumerate(lim)) + '</div>',
     lbl("Also open: durable replay state, certificate revocation, denial of service through large handshakes.", 128, 760, 1664, "body28 muted arrive", "--i:6;"),

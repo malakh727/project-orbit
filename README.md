@@ -22,11 +22,12 @@ Requires Docker. Everything runs inside one container.
 ```bash
 ./run.sh build      # once: Python 3.15 + OpenSSL 3.5 image
 ./run.sh gate       # which algorithms and TLS groups really work in this environment
-./run.sh test       # 170+ unit and integration tests
+./run.sh test       # 200+ unit and integration tests
 ./run.sh demo       # live: session set-up, measurements, seven attacks, per configuration
 ./run.sh bench      # full measurement run (about 15 minutes), raw CSVs into results/raw/
 ./run.sh trace      # packet-level timeline of one session set-up per configuration
 ./run.sh analyze    # figures into results/figures/, tables into results/processed/summary.md
+./run.sh example    # one record before encryption, on the wire and after decryption (results/processed/record_example.md)
 ```
 
 `./run.sh bench --quick` runs every experiment with a handful of repetitions in under a minute.
@@ -52,7 +53,7 @@ Requires Docker. Everything runs inside one container.
 | `docs/literature-verified.md` | Reference check against primary sources |
 | `results/raw/` | One CSV row per observation, plus `environment.json` |
 | `results/figures/`, `results/processed/summary.md` | Generated from `results/raw/` |
-| `paper/` | The research paper, its diagrams and the script that builds the first draft |
+| `paper/` | The research paper (`research-paper.pdf`), its diagrams, the script that builds it and the contribution statement |
 | `slides/` | The presentation (16 slides, PowerPoint), the live demo script, and `talk-html/`: the source of the animated HTML talk (19 slides, with drawings and charts) |
 
 ## Reproducing the results

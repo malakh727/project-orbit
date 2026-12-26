@@ -9,6 +9,7 @@ const path = require("path");
 const {
   AlignmentType, BorderStyle, Document, Footer, ImageRun, LevelFormat, Packer, PageNumber, Paragraph, ShadingType,
   TabStopType, Table, TableCell, TableRow, TextRun, WidthType,
+  ExternalHyperlink,
 } = require("docx");
 const JSZip = require("jszip");
 const { title, authorLines, abstract, keywords, blocks, references } = require("./content.js");
@@ -54,7 +55,7 @@ function citation(keys) {
 }
 
 // ---- inline markup -> runs --------------------------------------------------------------------
-const TOKEN = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\^\{[^}]+\}|_\{[^}]+\}|\{\{[^}]+\}\}|\[@[^\]]+\])/g;
+const TOKEN = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\^\{[^}]+\}|_\{[^}]+\}|\{\{[^}]+\}\}|\[@[^\]]+\]|https?:\/\/[^\s]*[^\s.,;)])/g;
 function runs(text, base = {}) {
   const style = { font: FONT, size: BODY, ...base };
   return String(text).split(TOKEN).filter((part) => part !== "").map((part) => {
@@ -65,6 +66,7 @@ function runs(text, base = {}) {
     if (part.startsWith("_{")) return new TextRun({ ...style, text: part.slice(2, -1), subScript: true });
     if (part.startsWith("{{")) return new TextRun({ ...style, text: `[${part.slice(2, -2)}]`,
                                                          shading: { type: ShadingType.CLEAR, fill: "FFFF00", color: "auto" } });
+    if (/^https?:\/\//.test(part)) return new ExternalHyperlink({ link: part, children: [new TextRun({ ...style, text: part })] });
     if (part.startsWith("[@")) return new TextRun({ ...style, text: citation(part.slice(1, -1).split(";").map((k) => k.trim().replace(/^@/, ""))) });
     return new TextRun({ ...style, text: part });
   });

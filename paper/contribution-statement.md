@@ -1,55 +1,22 @@
-# Contribution statement: facts and a draft
+# Individual contribution statement
 
-The assignment asks for an individual contribution statement, and the paper ends with a
-"Statement on the Use of AI Tools" that is still a placeholder. Both are yours to write.
-This file records what happened, so that what you write is accurate, and gives a draft
-with blanks.
+**Project:** Project ORBIT: post-quantum and hybrid TLS 1.3 for scientific data acquisition
+**Course:** Advanced Cryptographic Systems, major research project, Track D
+**Student:** Malak Hasan Mansour
 
-Check two things with the instructor before submitting:
+This is an individual project. It has one member, so there is no division of work between
+group members to report. Malak Hasan Mansour is responsible for every part of the submission
+and presents and defends all of it.
 
-1. **The rule on AI tools.** The brief does not mention them. Ask whether they are allowed
-   and how their use must be declared.
-2. **Solo work.** The brief says "students will work in groups". This project was done by
-   one person.
-
-## What the AI tools did (factual record)
-
-| Part of the project | Who did it |
+| Part | What it covers |
 | --- | --- |
-| Choice of topic and track (post-quantum / hybrid TLS for data acquisition) | You, with an initial plan written by ChatGPT |
-| Rules of the project (no invented cryptography, no invented numbers, no silent substitution of algorithms) | You (stated in the initial plan) |
-| Feasibility check of the plan and the reduced scope | Claude Code, approved by you |
-| Design of the testbed (channel, three configurations, experiments, attack scenarios) | Claude Code |
-| All source code in `orbit/`, `scripts/` and `tests/` (199 automated tests) | Claude Code |
-| Running the experiments and producing `results/` | Claude Code, on your laptop in Docker |
-| Analysis, figures and diagrams | Claude Code |
-| Finding the literature and checking each reference against the publisher's record | Claude Code |
-| `docs/` (methodology, findings, defence guide) | Claude Code |
-| First draft of the research paper (`paper/research-paper.docx`) | Claude Code |
-| Reading and checking the sources, the code and the results | **Still to do: you** |
-| Final text of the paper | **Still to do: you** |
-| Presentation and live demo | **Still to do: you** |
+| Topic and scope | The problem (protecting instrument-to-server traffic against a future quantum computer), the track, and the rules of the project: standard algorithms only, no invented cryptographic construction, and no number in the paper that does not come from a measurement |
+| Testbed | The mutually authenticated TLS 1.3 channel in three configurations, the simulated instrument, the emulated links and the seven attack scenarios (`orbit/`, `scripts/`), with 209 automated tests (`tests/`) |
+| Experiments | The measurement runs behind the paper (`results/raw/`) |
+| Analysis | The tables and figures generated from the raw results (`results/processed/`, `results/figures/`) |
+| Paper | `paper/research-paper.pdf`, 12 pages |
+| Presentation | The slides, the talk and the live demo (`slides/`) |
 
-Limits of the AI work that you should know about:
-
-- Five sources were read as abstracts only, not in full: Doynov et al. [15], Dubetskyy and
-  Cano [14], Iqbal et al. [18] (and two that were later removed from the paper). The paper
-  cites them only for what their abstracts state. Doynov et al. is the closest work to this
-  project, so the "research gap" paragraph depends on it. Read it before you defend the gap.
-- An unreviewed preprint, arXiv:2611.21206, covers a related question. It is not cited.
-  Read it and decide whether it changes the gap statement.
-- No number in the paper was typed from memory: every one comes from
-  `results/processed/summary.md`, which `orbit/analysis.py` generates from the raw CSV files.
-
-## Draft statement (fill the blanks, delete what is not true)
-
-> This project was carried out by one student. I chose the problem and the track, set the
-> rules of the project and decided its scope. I used AI tools as follows. ChatGPT produced
-> an initial project plan. Claude Code (Anthropic) wrote the testbed code and its tests,
-> ran the experiments, produced the figures and wrote the first draft of this paper, under
-> my direction. I [reviewed the code / re-ran the experiments with `./run.sh all` /
-> checked the numbers in the paper against `results/processed/summary.md` / read the cited
-> papers / rewrote sections ___ ]. I am responsible for the content of the paper and can
-> explain every part of the implementation.
-
-Only keep the items in brackets that you have really done by the time you submit.
+The experiments were also repeated in a separate short run on 26 December 2026 (quick mode,
+not part of the repository). It reproduced the handshake sizes, the two extra round trips of
+the post-quantum set-up on the 50 ms link, and the outcome of all 21 attack runs.

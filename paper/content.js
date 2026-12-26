@@ -108,8 +108,8 @@ const blocks = [
        "study combines the three configurations with mutual authentication on the standardised algorithms, " +
        "reports session set-up and data transfer separately, explains the extra round trips at packet level and " +
        "measures a remedy, and tests attacks on the same system. The closest, Doynov et al. [@doynov], studies " +
-       "mutual TLS with the same algorithms from an operational angle on a local link. None addresses scientific " +
-       "instruments." },
+       "mutual TLS with the same algorithms from an operational angle; its abstract reports handshake time on a " +
+       "loopback link only. None addresses scientific instruments." },
   { table: {
     caption: "Closest related work and its limits for the question of this paper",
     widths: [1500, 1900, 1900, 760, 1150, 2150],
@@ -124,12 +124,13 @@ const blocks = [
        "ML-KEM-768 hybrid; ML-DSA simulated by enlarged RSA chains", "No", "Delay, loss, bandwidth",
        "No real ML-DSA certificates; data sent by the server only"],
       ["Doynov et al. [@doynov]", "Mutual TLS 1.3 gateway; OpenSSL 3.6", "X25519MLKEM768, ML-DSA-65", "Yes",
-       "No (local)", "Operational focus; local link only"],
+       "Loopback reported", "Operational focus; loopback timing"],
       ["Paul et al. [@paul]", "OPC UA; Raspberry Pi, local network", "Kyber, Dilithium, Falcon (pre-standard)", "Yes",
        "No", "Not TLS; RSA-2048 baseline"],
       ["**This work**", "Mutual TLS 1.3; instrument records", "ML-KEM-768, ML-DSA-65, X25519MLKEM768", "Yes",
        "Delay, loss, initial window", "One machine; emulated link"],
     ],
+    note: "The entry for Doynov et al. [@doynov] is based on the abstract of that paper.",
   } },
 
   // ------------------------------------------------------------------ 4
@@ -164,14 +165,19 @@ const blocks = [
       ["Hybrid", "X25519MLKEM768", "ECDSA P-256 certificates", "AES-256-GCM", "Proposed first stage"],
     ],
   } },
-  { p: "**Staged migration.** The proposal, tested in Sections 6 to 8, has two stages. Stage 1 switches key " +
-       "establishment to the hybrid group, which protects recorded traffic against later decryption as long as " +
-       "either X25519 or ML-KEM remains secure. Stage 2 replaces the certificates with ML-DSA ones, together with " +
-       "two transport measures that the measurements show to be necessary: keep sessions open instead of " +
-       "reconnecting for every reading, and raise TCP's initial window so that a certificate flight leaves in one " +
-       "burst. In the terms of the project brief this is a novel application (standard post-quantum cryptography " +
-       "deployed and evaluated for instrument data acquisition) combined with problem solving (the extra round " +
-       "trips of post-quantum mutual authentication are traced to their cause and removed)." },
+  { p: "**Staged migration.** The proposal has two stages. Stage 1 switches key establishment to the hybrid " +
+       "group, which protects recorded traffic against later decryption as long as either X25519 or ML-KEM " +
+       "remains secure. The hybrid group is already offered by default in OpenSSL 3.5 [@openssl35]; the " +
+       "contribution here is its evaluation for this setting and the staged plan. Stage 2 replaces the " +
+       "certificates with ML-DSA ones, together with two transport measures that the measurements show to be " +
+       "necessary: keep sessions open instead of reconnecting for every reading, and raise TCP's initial window " +
+       "so that a certificate flight leaves in one burst. Stage 1 was tested directly. Stage 2 was approximated " +
+       "by the fully post-quantum configuration, which uses the same certificates but ML-KEM-768 alone for key " +
+       "establishment. The exact combination of hybrid key establishment and ML-DSA certificates was not " +
+       "measured. In the terms of the project brief this is a novel application (standard post-quantum " +
+       "cryptography deployed and evaluated for instrument data acquisition) combined with problem solving (the " +
+       "extra round trips of post-quantum mutual authentication are traced to their cause and removed on the " +
+       "tested link)." },
 
   { h1: "5. Methodology" },
   { h2: "5.1 Cryptographic foundations" },
@@ -219,7 +225,12 @@ const blocks = [
        "algorithms; no cryptography is implemented by hand. Measurement records are JSON objects padded to 256 B, " +
        "4 kB or 64 kB. The server confirms the session after it has verified the device certificate and " +
        "acknowledges every measurement (Fig. 2). Session resumption is disabled, so every connection is a full " +
-       "handshake." },
+       "handshake. As an example, the record `{\"device_id\":\"detector-01\",…}` (256 bytes) leaves the device " +
+       "in the post-quantum configuration as one 278-byte TLS record " +
+       "that starts `17 03 03 01 11 d5 a7 d9 8b …` and ends with a 16-byte authentication tag. No part of the " +
+       "record is readable in it, and the server decrypts it to the identical 256 bytes. The source code, the raw " +
+       "results and this example in full are in the public repository at " +
+       "https://github.com/malakh727/project-orbit on GitHub." },
   { figure: { file: "paper/figures/server_checks.png", widthIn: 6.5,
               caption: "What the server does with a connection and with each record. After a rejected record the " +
                        "session stays open." } },
@@ -358,25 +369,31 @@ const blocks = [
 
   // ------------------------------------------------------------------ 7
   { h1: "7. Comparison" },
-  { p: "**With two existing approaches.** Table 6 compares the proposed hybrid stage with the two existing " +
-       "approaches measured in the same testbed: classical mutual TLS, which is today's practice, and a direct " +
-       "switch to fully post-quantum mutual TLS with default transport settings." },
+  { p: "**With two existing approaches.** Table 6 compares the hybrid stage and the post-quantum configuration " +
+       "with the raised initial window, which stands in for stage 2, with the two existing approaches measured in " +
+       "the same testbed: classical mutual TLS, which is today's practice, and a direct switch to fully " +
+       "post-quantum mutual TLS with default transport settings." },
   { table: {
-    caption: "The proposed hybrid stage against two existing approaches",
-    widths: [3360, 1900, 2200, 1900],
-    head: ["Criterion", "Classical (existing)", "Post-quantum, default transport (existing)", "Hybrid (proposed, stage 1)"],
-    align: ["left", "center", "center", "center"],
+    caption: "The hybrid stage and the tuned post-quantum configuration against two existing approaches",
+    widths: [2760, 1300, 1700, 1900, 1700],
+    head: ["Criterion", "Classical (existing)", "Post-quantum, default transport (existing)",
+           "Post-quantum, initial window 30 (approximates stage 2)", "Hybrid (proposed, stage 1)"],
+    align: ["left", "center", "center", "center", "center"],
     rows: [
-      ["Handshake bytes, both directions", "2,492", "31,681", "4,756"],
-      ["Set-up time, 50 ms link", "157.2 ms", "257.5 ms", "157.7 ms"],
-      ["Device processor time per handshake", "0.67 ms", "2.04 ms", "0.79 ms"],
-      ["100 devices at once, 50 ms link", "205.1 ms", "321.7 ms", "206.9 ms"],
-      ["Memory per open session, both ends", "70 kB", "200 kB", "89 kB"],
-      ["Latency of a 4 kB measurement, 50 ms link", "51.2 ms", "51.2 ms", "51.2 ms"],
-      ["Recorded traffic safe from a future quantum computer", "No", "Yes", "Yes"],
-      ["Authentication safe from a quantum attacker", "No", "Yes", "No"],
-      ["TLS specification", "RFC 9846 [@rfc9846]", "Internet-Drafts [@mlkemdraft;@mldsadraft]", "RFC 10024 [@rfc10024]"],
+      ["Handshake bytes, both ways", "2,492", "31,681", "31,681", "4,756"],
+      ["Set-up time, 50 ms link", "157.2 ms", "257.5 ms", "160.9 ms", "157.7 ms"],
+      ["Device processor time", "0.67 ms", "2.04 ms", "2.04 ms", "0.79 ms"],
+      ["100 devices, 50 ms link", "205.1 ms", "321.7 ms", "not measured", "206.9 ms"],
+      ["Memory per session, both ends", "70 kB", "200 kB", "200 kB", "89 kB"],
+      ["4 kB latency, 50 ms link", "51.2 ms", "51.2 ms", "not measured", "51.2 ms"],
+      ["Recorded traffic quantum-safe", "No", "Yes", "Yes", "Yes"],
+      ["Authentication quantum-safe", "No", "Yes", "Yes", "No"],
+      ["TLS specification", "RFC 9846 [@rfc9846]", "Internet-Drafts [@mlkemdraft;@mldsadraft]",
+       "Internet-Drafts [@mlkemdraft;@mldsadraft]", "RFC 10024 [@rfc10024]"],
     ],
+    note: "Initial window 30: the post-quantum configuration with TCP's initial window raised to 30 segments. Bytes, " +
+          "processor time (per handshake) and memory were measured without the emulated link and do not depend on " +
+          "the window.",
   } },
   { p: "The hybrid stage gives the property that cannot be added later, protection of traffic recorded today, for " +
        "2,264 extra handshake bytes and at most 0.6 ms. The fully post-quantum configuration also protects " +
@@ -403,7 +420,8 @@ const blocks = [
   { h2: "8.2 Attack experiments" },
   { p: "Table 7 lists the seven scenarios. Each was run against a live server once per configuration, and all 21 " +
        "runs ended as predicted. The on-path attacker is a relay that holds no keys and edits or repeats encrypted " +
-       "records in transit." },
+       "records in transit. Downgrade resistance follows from the configuration and was not tested as an " +
+       "attack." },
   { table: {
     caption: "Attack scenarios and their outcome, identical in the three configurations",
     widths: [360, 4400, 2200, 2400],
@@ -442,6 +460,9 @@ const blocks = [
       "restart, and that the server keeps its record of accepted numbers. A real deployment must store both durably.",
     "**Larger handshakes and denial of service.** A post-quantum server spends about three times the processor " +
       "time per handshake and sends a 16 kB flight. This was not evaluated as an attack surface.",
+    "**Larger initial window.** A window of 30 segments sends a larger burst before the network gives any " +
+      "feedback, which can increase loss on a congested link [@rfc6928]. It was tested only on a link without " +
+      "loss and with one connection at a time.",
     "**Key management.** Device keys are stored in files and certificate revocation is not implemented, so a " +
       "compromised device key stays valid until its certificate expires, and a compromised issuing key affects " +
       "every device.",
@@ -458,14 +479,15 @@ const blocks = [
   { p: "This paper measured what the NIST post-quantum standards cost on a mutually authenticated " +
        "instrument-to-server link. The cost is concentrated in session set-up and is mostly a matter of size. The " +
        "post-quantum handshake is 12.7 times larger and, on a link with delay, costs two extra round trips because " +
-       "both certificate flights exceed TCP's initial window. Raising that window removes the penalty, and " +
+       "both certificate flights exceed TCP's initial window. Raising that window reduces the penalty to under 4 ms on the tested link, and " +
        "long-lived sessions make it negligible. Hybrid key establishment costs almost nothing and already protects " +
        "recorded traffic. After set-up there is no measurable difference between the configurations. TLS does not " +
        "stop the replay of a valid measurement in a new session; an application-level sequence check does. The " +
        "recommendation for acquisition links is therefore to adopt hybrid key establishment now, and to prepare " +
        "post-quantum authentication together with long-lived sessions and a larger initial window." },
-  { p: "Future work should repeat the measurements on real instrument hardware and a real network path; test loss " +
-       "rates above 1% and more than 100 devices; evaluate shorter certificate chains and session resumption as " +
+  { p: "Future work should repeat the measurements on real instrument hardware and a real network path; measure " +
+       "the exact stage 2 combination of hybrid key establishment with ML-DSA certificates; test loss rates above " +
+       "1%, more than 100 devices, and the larger initial window under loss and with many connections at once; evaluate shorter certificate chains and session resumption as " +
        "alternative remedies; add durable replay state and certificate revocation; and evaluate hybrid signatures " +
        "once they are standardised for TLS." },
 ];

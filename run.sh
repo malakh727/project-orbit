@@ -7,6 +7,7 @@
 #   ./run.sh bench [--quick]    run the experiments, raw CSVs into results/raw/
 #   ./run.sh trace              capture the packets of one session set-up per configuration
 #   ./run.sh analyze            figures into results/figures/, tables into results/processed/summary.md
+#   ./run.sh example            one record before encryption, on the wire and after decryption
 #   ./run.sh shell              interactive shell in the container
 #   ./run.sh <command>          run any command in the container
 set -euo pipefail
@@ -28,7 +29,8 @@ case "$command" in
   bench)   in_container python -m orbit.bench "$@" ;;
   trace)   in_container python scripts/trace_handshake.py "$@" ;;
   analyze) in_container python -m orbit.analysis "$@" ;;
+  example) in_container python -m orbit.example "$@" ;;
   shell)   in_container bash ;;
-  help)    sed -n '2,11p' "$0" ;;
+  help)    sed -n '2,12p' "$0" ;;
   *)       in_container "$command" "$@" ;;
 esac
